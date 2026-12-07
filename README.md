@@ -39,17 +39,17 @@ npm run dev                 # http://localhost:4321/studio/ (개발 서버는 �
    npm run import:remote       # 주의: 원격 D1 의 글을 모두 지우고 content/ 로 다시 채움 — 처음 한 번만
    ```
 4. GitHub OAuth 앱 만들기 (GitHub → Settings → Developer settings → OAuth Apps)
-   - Homepage URL: `https://<도메인>/`
-   - Authorization callback URL: `https://<도메인>/auth/callback/`
+   - Homepage URL: `https://blog.bbangmxn.com/`
+   - Authorization callback URL: `https://blog.bbangmxn.com/auth/callback/`
    - Client ID 는 `wrangler.jsonc` 의 `vars.GITHUB_CLIENT_ID` 에 넣습니다.
 5. 비밀값 넣기 (파일에 적지 않음)
    ```powershell
    npx wrangler secret put GITHUB_CLIENT_SECRET
    npx wrangler secret put SESSION_SECRET      # 32자 이상 아무 글자
    ```
-6. `wrangler.jsonc` 의 `vars.SITE_URL` 과, 빌드할 때 쓰는 환경 변수 `SITE_URL` 을 실제 주소로
+6. 주소는 `blog.bbangmxn.com` (wrangler.jsonc 의 `routes`·`vars.SITE_URL`, astro.config 의 기본값)
 7. 배포: `npm run deploy`
-8. 도메인 연결: Cloudflare 대시보드 → Workers → bbang-blog → Settings → Domains
+8. 도메인: 배포할 때 `routes` 의 Custom Domain 으로 DNS·인증서가 자동 연결 (bbangmxn.com 이 같은 계정에 있어야 함)
 
 ## 그 뒤
 

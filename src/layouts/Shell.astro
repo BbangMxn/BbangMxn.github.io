@@ -27,7 +27,7 @@ const items = [
 const fullTitle = title === 'bbang' ? `bbang · ${d.site}` : `${title} — bbang`;
 // 언어 바꾸기: 같은 화면의 다른 언어 주소
 const { rest } = splitLang(Astro.locals.path);
-const site = Astro.site ?? new URL('https://example.com');
+const site = Astro.site ?? new URL('https://blog.bbangmxn.com');
 const canonical = new URL(path(rest, lang), site);
 const switchTo = other(lang);
 const owner = profile.name ?? 'bbang';

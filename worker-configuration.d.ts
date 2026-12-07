@@ -5,9 +5,9 @@ interface __BaseEnv_Env {
 	MEDIA: R2Bucket;
 	DB: D1Database;
 	ASSETS: Fetcher;
-	GITHUB_CLIENT_ID: "";
+	GITHUB_CLIENT_ID: "Ov23li0C7hNRrFjUOoOp";
 	ALLOWED_GITHUB: "BbangMxn";
-	SITE_URL: "https://example.com";
+	SITE_URL: "https://blog.bbangmxn.com";
 }
 declare namespace Cloudflare {
 	interface Env extends __BaseEnv_Env {}

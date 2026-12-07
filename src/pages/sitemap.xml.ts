@@ -4,7 +4,7 @@ import { loadVault } from '../lib/vault';
 import { LANGS, path } from '../lib/i18n';
 
 export const GET: APIRoute = async ({ site }) => {
-  const base = site ?? new URL('https://example.com');
+  const base = site ?? new URL('https://blog.bbangmxn.com');
   const v = await loadVault('ko');
   const pages = ['/', '/projects/', '/portfolio/', ...v.folders.map((f) => `/${f.slug}/`), ...v.posts.map((p) => `/${p.folder.slug}/${p.slug}/`)];
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');

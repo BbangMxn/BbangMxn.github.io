@@ -1,6 +1,6 @@
 {
   // Cloudflare Workers 설정 — 사이트 전체가 Worker 하나로 돎
-  // database_id 는 실제 D1을 만든 뒤 채움 (그 전에는 로컬 흉내 D1만 씀)
+  // D1 bbang-blog (APAC) · R2 bbang-blog-media — 2026-12-07 생성
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "bbang-blog",
   "main": "@astrojs/cloudflare/entrypoints/server",
@@ -8,11 +8,13 @@
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "directory": "./dist", "binding": "ASSETS" },
   "observability": { "enabled": true },
+  // 사이트 주소: bbangmxn.com 영역의 하위 도메인. 배포하면 DNS·인증서가 자동으로 붙음
+  "routes": [{ "pattern": "blog.bbangmxn.com", "custom_domain": true }],
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "bbang-blog",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "1b8e9c54-a952-422b-8212-d0696e165694",
       "migrations_dir": "migrations"
     }
   ],
@@ -22,8 +24,8 @@
   "vars": {
     // GitHub 로그인: OAuth 앱 Client ID 와 글 관리를 허락할 GitHub 아이디(쉼표로 여럿)
     // 비밀값 GITHUB_CLIENT_SECRET · SESSION_SECRET 은 wrangler secret put 으로 (여기에 쓰지 않음)
-    "GITHUB_CLIENT_ID": "",
+    "GITHUB_CLIENT_ID": "Ov23li0C7hNRrFjUOoOp",
     "ALLOWED_GITHUB": "BbangMxn",
-    "SITE_URL": "https://example.com"
+    "SITE_URL": "https://blog.bbangmxn.com"
   }
 }

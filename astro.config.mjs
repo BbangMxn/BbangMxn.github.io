@@ -5,7 +5,7 @@ import cloudflare from '@astrojs/cloudflare';
 // 사이트 전체를 Cloudflare Worker 에서 요청마다 그림 (글 · 프로필은 D1, 사진은 R2)
 export default defineConfig({
   // 도메인이 정해지면 바꿈 — canonical · RSS · sitemap 주소에 쓰임
-  site: process.env.SITE_URL ?? 'https://example.com',
+  site: process.env.SITE_URL ?? 'https://blog.bbangmxn.com',
   output: 'server',
   adapter: cloudflare({ imageService: 'passthrough' }),
   trailingSlash: 'ignore',
