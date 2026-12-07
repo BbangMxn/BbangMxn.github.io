@@ -1,0 +1,143 @@
+---
+// 글 읽기: 경로 · 속성 · 본문 · 같은 폴더 글 · 이전/다음
+import Shell from '../../layouts/Shell.astro';
+import SectionHead from '../../components/SectionHead.astro';
+import { fmtDate, postBody } from '../../lib/vault';
+import { t, path } from '../../lib/i18n';
+const lang = Astro.locals.lang;
+const d = t(lang);
+const v = await Astro.locals.vault();
+const post = v.postBySlug(decodeURIComponent(Astro.params.folder ?? ''), decodeURIComponent(Astro.params.post ?? ''));
+if (!post) return Astro.rewrite('/404/');
+const body = await postBody(post.id, lang);
+const html = v.resolve(body?.html ?? '');
+const series = v.postsIn(post.folder);
+const i = series.indexOf(post);
+const prev = series[i - 1];
+const next = series[i + 1];
+const toc = (body?.headings ?? []).filter((h) => h.depth <= 3);
+const bodyLang = body?.lang ?? lang;
+---
+<Shell title={post.title} nav={post.folder.kind === 'project' ? 'projects' : 'home'} description={post.description} progress>
+  <p class="m crumbs"><a href={path('/', lang)}>{d.home}</a><span>/</span><a href={post.folder.url}>{post.folder.title}</a><span>/</span><span style="color: var(--h)">{post.no}</span></p>
+
+  <article class="mod post" lang={bodyLang}>
+   <div class="post-grid">
+    <header class="post-head">
+    {bodyLang !== lang && <p class="fallback" lang={lang}>{bodyLang === 'ko' ? d.fallback : d.fallbackJa}</p>}
+    <p class="m" style="margin: 0 0 8px; display: flex; align-items: center; gap: 8px"><span class={`ico ${post.folder.kind}`} aria-hidden="true"></span>{post.folder.title} {post.no}</p>
+    <h1 class="post-title">{post.title}</h1>
+    <dl class="props" lang={lang}>
+      <div><dt class="m">{d.written}</dt><dd class="m" style="color: var(--h)"><time datetime={post.date.toISOString().slice(0, 10)}>{fmtDate(post.date)}</time></dd></div>
+      <div><dt class="m">{d.folder}</dt><dd><a href={post.folder.url}>{post.folder.title}</a></dd></div>
+      {post.tags.length > 0 && <div><dt class="m">{d.tags}</dt><dd>{post.tags.map((tag) => <a href={path(`/tags/${encodeURIComponent(tag)}/`, lang)} style="color: var(--sec); margin-right: 8px">#{tag}</a>)}</dd></div>}
+      <div><dt class="m">{d.readTime}</dt><dd class="m">{d.min(post.minutes)}</dd></div>
+    </dl>
+    </header>
+    {toc.length > 2 && (
+      <nav aria-label={d.toc} class="toc">
+        <p class="m" style="margin: 0 0 6px" lang={lang}>{d.toc}</p>
+        <ol>{toc.map((h) => <li style={`padding-left: ${(h.depth - 2) * 14}px`}><a href={`#${h.slug}`}>{h.text}</a></li>)}</ol>
+      </nav>
+    )}
+    <div class="prose" id="prose" set:html={html} data-copy={d.copy} data-copied={d.copied} data-copy-fail={d.copyFail} />
+   </div>
+  </article>
+
+  <nav aria-label={`${d.prev} · ${d.next}`} class="pn">
+    {prev ? <a class="mod hov" href={prev.url}><span class="m" style="display: block">{d.prev}</span><span class="tt">{prev.title}</span></a> : <span class="mod off"><span class="m" style="display: block">{d.prev}</span>{d.none}</span>}
+    {next ? <a class="mod hov" href={next.url} style="text-align: right"><span class="m" style="display: block">{d.next}</span><span class="tt">{next.title}</span></a> : <span class="mod off" style="text-align: right"><span class="m" style="display: block">{d.next}</span>{d.none}</span>}
+  </nav>
+
+  <section class="mod" style="padding: var(--pad-y) var(--pad-x)">
+    <SectionHead title={d.folderPosts(post.folder.title)} meta={`${d.nPosts(series.length)} · ${d.oldestFirst}`} />
+    <ol class="list">
+      {series.map((p) => (
+        <li><a class="series-row" href={p.url} aria-current={p === post ? 'page' : undefined}>
+          <span class="m" style="width: 30px">{p.no}</span><span style="flex: 1" lang={p.textLang}>{p.title}</span><span class="m">{fmtDate(p.date)}</span>
+        </a></li>
+      ))}
+    </ol>
+  </section>
+</Shell>
+
+<script>
+  // 목차: 지금 읽는 제목 표시
+  const links = new Map([...document.querySelectorAll<HTMLAnchorElement>('.toc a')].map((a) => [decodeURIComponent(a.hash.slice(1)), a]));
+  const heads = [...document.querySelectorAll<HTMLElement>('#prose h2[id], #prose h3[id]')];
+  if (links.size) {
+    const mark = () => {
+      const y = innerHeight * 0.3;
+      let cur = heads[0];
+      for (const h of heads) { if (h.getBoundingClientRect().top <= y) cur = h; else break; }
+      links.forEach((a, id) => (id === cur?.id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+    };
+    addEventListener('scroll', () => requestAnimationFrame(mark), { passive: true });
+    mark();
+  }
+
+  // 제목 옆 링크 (#)
+  heads.forEach((h) => {
+    const a = document.createElement('a');
+    a.className = 'anchor';
+    a.href = '#' + h.id;
+    a.textContent = '#';
+    a.setAttribute('aria-label', `# ${h.textContent}`);
+    h.append(a);
+  });
+
+  // 코드 복사 버튼
+  document.querySelectorAll<HTMLPreElement>('#prose pre').forEach((pre) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'code';
+    pre.replaceWith(wrap);
+    wrap.append(pre);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'key small copy';
+    const words = document.getElementById('prose')!.dataset;
+    btn.textContent = words.copy!;
+    btn.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.innerText); btn.textContent = words.copied!; }
+      catch { btn.textContent = words.copyFail!; }
+      setTimeout(() => (btn.textContent = words.copy!), 1600);
+    });
+    wrap.append(btn);
+  });
+</script>
+
+<style>
+  .fallback { margin: 0 0 16px; padding: 10px 14px; background: var(--s1); color: var(--sec); font-size: 14px; }
+  .crumbs { margin: 0; padding: 4px 2px; display: flex; gap: 8px; }
+  .crumbs a { color: var(--mute); }
+  .post { container-type: inline-size; padding: clamp(20px, 3vw, 36px) clamp(18px, 3.5vw, 44px) 48px; }
+  .post-grid { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); }
+  /* 글 칸이 넓으면 목차를 오른쪽에 고정 */
+  @container (min-width: 920px) {
+    .post-grid { max-width: 1000px; grid-template-columns: minmax(0, 720px) 180px; grid-template-areas: 'head toc' 'body toc'; column-gap: 36px; justify-content: center; }
+    .post-head { grid-area: head; }
+    .prose { grid-area: body; }
+    .post-grid > .toc { grid-area: toc; align-self: start; position: sticky; top: calc(var(--header-h) + 24px); margin: 0; background: transparent; padding: 0 0 0 16px; border-left: 1px solid var(--rule); max-height: calc(100dvh - var(--header-h) - 48px); overflow: auto; }
+  }
+  .post-title { margin: 0 0 18px; font-size: var(--fs-display); line-height: 1.3; }
+  .props { margin: 0 0 28px; border-top: 1px solid var(--rule); font-size: 15px; }
+  .props > div { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--rule); }
+  .props dd { margin: 0; }
+  .toc { background: var(--s1); border-radius: var(--r-in); padding: 12px 16px; margin: 0 0 24px; font-size: 15px; }
+  .toc ol { list-style: none; margin: 0; padding: 0; }
+  .toc li { padding-block: 3px; }
+  .toc a { color: var(--sec); display: block; line-height: 1.45; }
+  .toc a:hover { color: var(--h); }
+  .toc a[aria-current] { color: var(--acc); font-weight: 500; }
+  .series-row { display: flex; gap: 16px; padding: 10px 12px; align-items: baseline; font-size: 15px; }
+  .series-row:hover { background: var(--s1); }
+  .series-row[aria-current='page'] { background: var(--s2); box-shadow: inset 3px 0 0 var(--acc); }
+  .pn { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+  .pn > * { padding: 16px 20px; font-size: 16px; color: var(--h); }
+  .pn .off { opacity: .45; }
+  @media (max-width: 560px) {
+    .pn { grid-template-columns: 1fr; }
+    .pn > a[style] { text-align: left !important; }
+    .props > div { grid-template-columns: 76px 1fr; }
+  }
+</style>

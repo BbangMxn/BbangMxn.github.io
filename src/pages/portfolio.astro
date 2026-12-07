@@ -1,0 +1,78 @@
+---
+// 포트폴리오: 01 대표 사례(featured 순) · 02 경력 · 03 기술
+import Shell from '../layouts/Shell.astro';
+import SectionHead from '../components/SectionHead.astro';
+import Cover from '../components/Cover.astro';
+import { t } from '../lib/i18n';
+const d = t(Astro.locals.lang);
+const v = await Astro.locals.vault();
+const cases = v.projects()
+  .filter((f) => f.data.featured != null)
+  .sort((a, b) => a.data.featured! - b.data.featured!)
+  .map((f) => ({ f, n: v.postsIn(f).length }));
+const skills = v.skillList();
+const items = v.career;
+---
+<Shell title={d.portfolio} nav="portfolio" description={v.profile.headline}>
+  <section class="mod" style="padding: var(--pad-y) var(--pad-x)">
+    <SectionHead as="h1" no="01" title={d.cases} meta={d.casesMeta} />
+    <div class="stack">
+      {cases.map(({ f, n }) => (
+        <a class="hov case inner" href={f.url}>
+          <Cover folder={f} class="case-cover" />
+          <span class="case-body">
+            <span class="m">{[f.data.role, f.data.state, f.data.period].filter(Boolean).join(' · ')}</span>
+            <span class="tt" style="font-size: var(--fs-section); font-weight: 600; color: var(--h)">{f.title}</span>
+            {f.data.line && <span style="font-size: 14px; color: var(--sec); line-height: 1.6">{f.data.line}</span>}
+            <span class="m" style="margin-top: auto">{f.data.langs.join(' · ')}</span>
+          </span>
+          <span class="case-result">
+            <span class="m">{d.result}</span>
+            <span style="font-size: 17px; font-weight: 600; color: var(--acc); line-height: 1.4">{f.data.result ?? '—'}</span>
+            <span class="m">{d.devlog(n)}</span>
+          </span>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  {items.length > 0 && (
+    <section class="mod" style="padding: var(--pad-y) var(--pad-x)">
+      <SectionHead no="02" title={d.career} meta={d.careerMeta} />
+      <ol style="list-style: none; margin: 0; padding: 0">
+        {items.map((k) => (
+          <li class="career">
+            <span class="career-when">
+              <span class="m" style="display: flex; gap: 8px; align-items: center"><span class={k.now ? 'led on' : 'led'} aria-hidden="true"></span>{k.range}</span>
+              {k.length && <span class="career-len" data-len-from={k.from} data-len-to={k.to}>{k.length}</span>}
+            </span>
+            <span><span style="display: block; color: var(--h); font-weight: 500">{k.title}</span>{k.desc && <span style="font-size: 14px; color: var(--mute)">{k.desc}</span>}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )}
+
+  {skills.length > 0 && (
+    <section class="mod" style="padding: var(--pad-y) var(--pad-x)">
+      <SectionHead no="03" title={d.skills} meta={d.skillsMeta} />
+      <p style="margin: 0; display: flex; flex-wrap: wrap; gap: 6px">{skills.map((s) => <span class={s.main ? 'chip main' : 'chip sub'}>{s.name}</span>)}</p>
+    </section>
+  )}
+</Shell>
+
+<style>
+  .case { background: var(--s1); display: grid; grid-template-columns: 220px 1fr 220px; }
+  .case :global(.case-cover) { min-height: 150px; }
+  .case-body { padding: 16px var(--pad-x); display: flex; flex-direction: column; gap: 4px; }
+  .case-result { padding: 16px 18px; border-left: 1px solid var(--rule); display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+  .career-when { display: flex; flex-direction: column; gap: 2px; }
+  .career-len { font-size: 13px; color: var(--sec); padding-left: 16px; }
+  .career { display: grid; grid-template-columns: 190px 1fr; gap: 16px; padding: 12px 0; border-top: 1px solid var(--rule); }
+  @media (max-width: 760px) {
+    .case { grid-template-columns: 1fr; }
+    .case :global(.case-cover) { min-height: 140px; }
+    .case-result { border-left: 0; border-top: 1px solid var(--rule); }
+    .career { grid-template-columns: 1fr; gap: 2px; }
+  }
+</style>

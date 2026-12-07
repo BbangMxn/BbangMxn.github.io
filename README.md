@@ -1,84 +1,63 @@
-# BbangMxn Quartz Wiki
+# bbang — 개발 기록 · 포트폴리오
 
-Portfolio-first knowledge site powered by [Quartz](https://quartz.jzhao.xyz/).
+Astro(서버 렌더링) + Cloudflare Workers. 글 · 프로필 · 경력은 **D1**, 사진은 **R2**, 글 관리는 `/studio/`(GitHub 로그인).
 
-## Local workflow
+| 경로 | 내용 |
+|---|---|
+| `/`, `/ja/` | 홈 (한국어 · 일본어) |
+| `/projects/`, `/portfolio/`, `/<폴더>/`, `/<폴더>/<글>/`, `/tags/<태그>/` | 공개 화면 |
+| `/rss.xml`, `/ja/rss.xml`, `/sitemap.xml` | 구독 · 검색엔진 |
+| `/studio/` | 글쓰기 작업 공간 (탐색기 · 라이브 미리보기 편집기 · 폴더 정보 #00) |
+| `/studio/profile/`, `/studio/career/` | 프로필 · 경력 |
+| `/media/<key>` | R2 사진 |
 
-1. Install dependencies:
+## 로컬에서 쓰기
 
-   ```bash
-   npm ci
+```powershell
+npm install
+npm run db:migrate          # 로컬 D1 표 만들기
+npm run import:local        # content/ 의 옵시디언 글을 로컬 D1 · R2 로 (처음 한 번)
+npm run dev                 # http://localhost:4321/studio/ (개발 서버는 로그인 없이 열림)
+```
+
+- 글은 쓰는 동안 임시본에 자동 저장되고, **반영**을 눌러야 사이트에 나갑니다.
+- 폴더 · 프로젝트 정보(#00), 프로필, 경력은 **저장**하면 바로 반영됩니다.
+- `content/` 는 처음 옮겨 넣을 때만 씁니다. 이후 원본은 D1 입니다.
+
+## 처음 배포 (한 번만)
+
+1. Cloudflare 로그인: `npx wrangler login`
+2. D1 · R2 만들기
+   ```powershell
+   npx wrangler d1 create bbang-blog
+   npx wrangler r2 bucket create bbang-blog-media
    ```
-
-2. Start the local preview server:
-
-   ```bash
-   npm run dev
+   `d1 create` 가 알려 준 `database_id` 를 `wrangler.jsonc` 에 넣습니다.
+3. 표 만들기 · 글 옮기기
+   ```powershell
+   npm run db:migrate:remote
+   npm run import:remote       # 주의: 원격 D1 의 글을 모두 지우고 content/ 로 다시 채움 — 처음 한 번만
    ```
-
-3. Write notes in `content/`.
-   You can open `content/` directly as an Obsidian vault if you want the familiar editor workflow.
-
-4. Build a production bundle:
-
-   ```bash
-   npm run build
+4. GitHub OAuth 앱 만들기 (GitHub → Settings → Developer settings → OAuth Apps)
+   - Homepage URL: `https://<도메인>/`
+   - Authorization callback URL: `https://<도메인>/auth/callback/`
+   - Client ID 는 `wrangler.jsonc` 의 `vars.GITHUB_CLIENT_ID` 에 넣습니다.
+5. 비밀값 넣기 (파일에 적지 않음)
+   ```powershell
+   npx wrangler secret put GITHUB_CLIENT_SECRET
+   npx wrangler secret put SESSION_SECRET      # 32자 이상 아무 글자
    ```
+6. `wrangler.jsonc` 의 `vars.SITE_URL` 과, 빌드할 때 쓰는 환경 변수 `SITE_URL` 을 실제 주소로
+7. 배포: `npm run deploy`
+8. 도메인 연결: Cloudflare 대시보드 → Workers → bbang-blog → Settings → Domains
 
-5. Commit and push to `main`.
-   GitHub Actions will build and deploy the site to GitHub Pages.
+## 그 뒤
 
-## Content structure
+- 코드를 고쳤을 때: `npm run deploy`
+- 표를 바꿨을 때: `migrations/` 에 새 파일 → `npm run db:migrate:remote` → `npm run deploy`
+- 글 관리에 들어올 수 있는 GitHub 계정: `wrangler.jsonc` 의 `ALLOWED_GITHUB` (쉼표로 여러 명)
 
-- `content/index.md`: homepage
-- `content/projects/`: portfolio and case studies
-- `content/notes/research/`: experiments, logs, working notes
-- `content/notes/wiki/`: evergreen notes
-- `content/notes/wiki/site/`: site implementation docs for page architecture and folder structure
-- `content/about.md`: about page
-- `content/contact.md`: contact details
-- `content/projects/hackathon/`: hackathon projects and participation records
-- `content/projects/capstone/`: capstone projects
-- `content/notes/index.md`: topic-based study archive
-- `content/notes/diary/`: personal learning and experience notes
-- `content/docs/`: shared document forms such as `spec`, `design`, and `task`
+## 무료 플랜 한도 메모
 
-## Implementation structure
-
-- `quartz.config.ts`: build pipeline, transformers, emitters
-- `quartz.layout.ts`: Quartz entrypoint forwarding to `quartz/app`
-- `quartz/app/`: layout composition and site-wide styles
-- `quartz/widgets/`: site navigation and content index UI
-- `quartz/entities/document/`: document selection, topic grouping, and sorting
-- `quartz/shared/`: routes and Quartz integration
-- `quartz/components/pages/`: page body renderers such as `Content.tsx` and `FolderContent.tsx`
-- `quartz/styles/custom.scss`: loads Quartz base styles and `quartz/app/styles/site.scss`
-- `quartz/app/styles/markdown.scss`: shared reading styles for regular Markdown pages
-
-The homepage uses the portfolio design. Project and study pages use the common
-Markdown reading surface; hackathons and capstones are grouped within Projects.
-
-Use slice `index.ts` exports across boundaries. Dependencies flow from app to widgets,
-entities, and shared. Content keeps its subject-based folders and existing URLs;
-Quartz owns page rendering, so there are no empty FSD layers. Previous study URLs
-redirect through document aliases after the move into `content/notes/`.
-
-## Generated output
-
-`public/` is recreated by `npm run build` and uploaded by GitHub Actions. Do not
-edit it or keep source assets there. Write documents and document images in
-`content/`, shared static assets in `quartz/static/`, and design code in `quartz/`.
-Dependencies, build output, and local caches are excluded by `.gitignore`.
-
-Validate site changes with `npx tsc --noEmit`, `npx tsx --test quartz/entities/document/model/catalog.test.ts quartz/shared/routes/routes.test.ts`, and `npm run build`.
-
-## Internal docs
-
-- `content/docs/index.md`: shared documentation template hub
-- `content/docs/spec.md`: common specification template used before implementation
-- `content/docs/design.md`: common design template used after spec is fixed
-- `content/docs/task.md`: common task template for implementation tracking
-
-## GitHub Pages
-
-After the first push, go to repository settings and set Pages to use `GitHub Actions` as the source.
+- D1: 하루 쓰기 10만 줄 · 읽기 500만 줄 (넘으면 그날은 실패). 자동 저장은 한 번에 1줄.
+- Workers 무료 플랜은 요청당 CPU 10ms. **반영** 때 코드 색 입히기(shiki)가 길면 넘을 수 있습니다 — 반영이 실패하면 Workers 유료($5/월)를 검토.

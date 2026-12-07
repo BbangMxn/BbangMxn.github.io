@@ -1,0 +1,11 @@
+---
+// 글 하나 열기: /studio/post/<id>/  (새 글은 작업 공간의 ＋ 새 글 버튼이 바로 만듦)
+import Studio from '../../../layouts/Studio.astro';
+import Workspace from '../../../components/studio/Workspace.astro';
+if (Astro.params.id === 'new') return Astro.redirect(`/studio/?new=${Number(Astro.url.searchParams.get('folder')) || ''}`);
+const id = Number(Astro.params.id);
+if (!Number.isInteger(id) || id <= 0) return Astro.redirect('/studio/');
+---
+<Studio title="글" nav="posts" app>
+  <Workspace postId={id} />
+</Studio>

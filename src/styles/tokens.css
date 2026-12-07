@@ -1,0 +1,60 @@
+/* 디자인 패턴 01 · 색 — 블랙 / 화이트 두 테마, 노란기 없는 순수 회색 + 주황 포인트 하나
+   역할 이름으로만 씀. 테마 전환은 값만 바뀜. 대비는 본문 · 보조 · 라벨 모두 4.5:1 이상 */
+:root {
+  --bg: #000000;     /* 페이지 바탕 (모듈 사이 4px 틈 색) */
+  --mod: #111111;    /* 모듈(패널) 바탕 */
+  --s1: #1A1A1A;     /* 안쪽 카드 · 코드 바탕 */
+  --s2: #222222;     /* 이미지 자리 · 선택된 줄 */
+  --s3: #1E1E1E;     /* hover */
+  --rule: #2A2A2A;   /* 구분선 */
+  --btn: #555555;    /* 버튼 테두리 */
+  --h: #FFFFFF;      /* 제목 · 강한 글자 · 반전 바탕 */
+  --body: #E6E6E6;   /* 본문 */
+  --sec: #BDBDBD;    /* 보조 설명 */
+  --mute: #9A9A9A;   /* 라벨 · 날짜 */
+  --dim: #8A8A8A;    /* 흐린 글자 */
+  --acc: #F07A4A;    /* 포인트 — 현재 위치 · 프로젝트 · 결과 수치 */
+  --onacc: #000000;  /* 주황 바탕 위 글자 */
+  color-scheme: dark;
+}
+
+/* 화이트: 블랙의 거울 — 모듈은 순백, 모듈 사이 4px 틈은 옅은 회색 선으로 보임 */
+[data-theme='light'] {
+  --bg: #DCDCDC;     /* 틈 · 바깥 테두리 */
+  --mod: #FFFFFF;
+  --s1: #F5F5F5;
+  --s2: #EDEDED;
+  --s3: #F2F2F2;
+  --rule: #E6E6E6;
+  --btn: #A3A3A3;
+  --h: #0A0A0A;
+  --body: #262626;
+  --sec: #525252;
+  --mute: #616161;
+  --dim: #6B6B6B;
+  --acc: #C2410C;
+  --onacc: #FFFFFF;
+  color-scheme: light;
+}
+
+/* 글자 · 간격 — 화면 폭에 따라 자연스럽게 줄어듦 (360px ~ 1240px) */
+:root {
+  --sans: var(--font-sans), 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  --mono: var(--font-mono), ui-monospace, 'Consolas', monospace;
+
+  --fs-display: clamp(26px, 1.6vw + 18px, 34px);  /* 글 제목 */
+  --fs-title: clamp(22px, 1vw + 17px, 26px);       /* 카드 제목 · 최신 글 */
+  --fs-section: clamp(18px, .5vw + 16px, 20px);    /* 구역 제목 */
+  --fs-body: clamp(16px, .2vw + 15px, 17px);       /* 본문 */
+  --fs-small: 15px;
+  --fs-label: 12px;
+
+  --gap: 4px;
+  /* 모서리 — 패널 · 카드는 각지게, 누르는 것(버튼 · 칩)만 둥글게 */
+  --r: 0;
+  --r-in: 0;
+  --r-pill: 999px;
+  --pad-x: clamp(16px, 2.4vw, 24px);
+  --pad-y: clamp(16px, 2vw, 20px);
+  --page: clamp(8px, 1.6vw, 16px);
+}

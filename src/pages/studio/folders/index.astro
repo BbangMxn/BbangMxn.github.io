@@ -1,0 +1,33 @@
+---
+// 폴더 · 프로젝트 목록
+import Studio from '../../../layouts/Studio.astro';
+import SectionHead from '../../../components/SectionHead.astro';
+import { listFolders } from '../../../lib/studio';
+const folders = await listFolders();
+---
+<Studio title="폴더 · 프로젝트" nav="folders">
+  <section class="mod pad">
+    <SectionHead as="h1" title="폴더 · 프로젝트" meta={`${folders.length}개`} />
+    <p style="margin: 0 0 14px; display: flex; gap: 8px; flex-wrap: wrap">
+      <a class="key primary" href="/studio/folders/new/?kind=project">＋ 새 프로젝트</a>
+      <a class="key" href="/studio/folders/new/?kind=note">＋ 새 폴더</a>
+    </p>
+    <ul class="rows">
+      {folders.map((f) => (
+        <li>
+          <a class="r" href={`/studio/folders/${f.id}/`}>
+            <span class="m" style="display: flex; align-items: center; gap: 8px"><span class={`ico ${f.kind}`} aria-hidden="true"></span>{f.kind === 'project' ? '프로젝트' : '폴더'}</span>
+            <span>
+              <span style="display: block; color: var(--h); font-weight: 500">{f.ko ?? f.ja}</span>
+              <span class="m">/{f.slug}/ · 글 {f.posts}편{f.featured != null ? ` · 대표 사례 ${f.featured}번` : ''}</span>
+            </span>
+            <span style="display: flex; gap: 4px">
+              <span class:list={['badge', { on: f.ko }]}>KO</span>
+              <span class:list={['badge', { on: f.ja }]}>JA</span>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+</Studio>

@@ -1,0 +1,108 @@
+---
+// 경력 편집: 기간(년-월)은 공통, 제목 · 설명은 한국어 / 일본어. 위아래로 순서 바꾸기
+import Studio from '../../layouts/Studio.astro';
+import SectionHead from '../../components/SectionHead.astro';
+import { getCareer } from '../../lib/studio';
+const items = await getCareer();
+const safe = (v: unknown) => JSON.stringify(v).replace(/</g, String.fromCharCode(92) + 'u003c');
+---
+<Studio title="경력" nav="career">
+  <form id="form" class="stack" novalidate>
+    <section class="mod pad">
+      <SectionHead as="h1" title="경력" meta="끝을 비우면 '현재' · 기간은 자동 계산" />
+      <div class="tabs" role="tablist" aria-label="언어">
+        <button type="button" class="key small" data-tab="ko" role="tab">한국어</button>
+        <button type="button" class="key small" data-tab="ja" role="tab">日本語</button>
+        <span style="flex: 1"></span>
+        <button type="button" class="key small" id="add">＋ 경력 추가</button>
+      </div>
+      <ol class="career-list" id="list"></ol>
+    </section>
+    <div class="mod savebar">
+      <span class="status" id="status" role="status">저장된 상태입니다</span>
+      <a class="key" href="/portfolio/" target="_blank" rel="noopener">포트폴리오에서 보기</a>
+      <button type="submit" class="key primary">저장</button>
+    </div>
+  </form>
+  <template id="row">
+    <li class="career-item">
+      <div class="fields three">
+        <label class="field"><span>시작</span><input type="month" data-k="from" /></label>
+        <label class="field"><span>끝 (비우면 현재)</span><input type="month" data-k="to" /></label>
+        <p class="field"><span>기간</span><output class="calc" data-k="len">—</output></p>
+      </div>
+      <div data-pane="ko" lang="ko" class="fields">
+        <label class="field"><span>제목</span><input data-t="title" /></label>
+        <label class="field"><span>날짜 대신 쓸 표시 (선택)</span><input data-t="when" placeholder="2019.02" /></label>
+        <label class="field wide"><span>설명</span><input data-t="desc" /></label>
+      </div>
+      <div data-pane="ja" lang="ja" class="fields">
+        <label class="field"><span>タイトル</span><input data-t="title" /></label>
+        <label class="field"><span>表示 (任意)</span><input data-t="when" /></label>
+        <label class="field wide"><span>説明</span><input data-t="desc" /></label>
+      </div>
+      <p class="row-tools">
+        <button type="button" class="key small" data-act="up" aria-label="위로">↑</button>
+        <button type="button" class="key small" data-act="down" aria-label="아래로">↓</button>
+        <button type="button" class="key small danger" data-act="del">빼기</button>
+      </p>
+    </li>
+  </template>
+  <script is:inline id="init" type="application/json" set:html={safe(items)}></script>
+</Studio>
+
+<script>
+  import { api, saveGuard } from '../../lib/studio-client';
+  import { periodLabel } from '../../lib/period';
+  const form = document.getElementById('form') as HTMLFormElement;
+  const list = document.getElementById('list')!;
+  const tpl = document.getElementById('row') as HTMLTemplateElement;
+  let lang = 'ko';
+
+  const showLang = () => {
+    form.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === lang)));
+    list.querySelectorAll<HTMLElement>('[data-pane]').forEach((p) => (p.hidden = p.dataset.pane !== lang));
+  };
+  form.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((t) => t.addEventListener('click', () => { lang = t.dataset.tab!; showLang(); }));
+
+  const calc = (li: HTMLElement) => {
+    const p = periodLabel(li.querySelector<HTMLInputElement>('[data-k="from"]')!.value, li.querySelector<HTMLInputElement>('[data-k="to"]')!.value);
+    li.querySelector('[data-k="len"]')!.textContent = p ? `${p.range} · ${p.length}` : '—';
+  };
+  const addRow = (k: any = { texts: {} }) => {
+    const li = tpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
+    li.querySelector<HTMLInputElement>('[data-k="from"]')!.value = k.from ?? '';
+    li.querySelector<HTMLInputElement>('[data-k="to"]')!.value = k.to ?? '';
+    for (const l of ['ko', 'ja']) li.querySelectorAll<HTMLInputElement>(`[data-pane="${l}"] [data-t]`).forEach((i) => (i.value = k.texts?.[l]?.[i.dataset.t!] ?? ''));
+    li.addEventListener('input', () => calc(li));
+    li.querySelector('[data-act="up"]')!.addEventListener('click', () => { li.previousElementSibling?.before(li); guard.mark(); });
+    li.querySelector('[data-act="down"]')!.addEventListener('click', () => { li.nextElementSibling?.after(li); guard.mark(); });
+    li.querySelector('[data-act="del"]')!.addEventListener('click', () => { li.remove(); guard.mark(); });
+    list.append(li);
+    calc(li);
+    showLang();
+    return li;
+  };
+
+  const guard = saveGuard(form, document.getElementById('status')!, async () => {
+    const items = [...list.children].map((li) => ({
+      from: li.querySelector<HTMLInputElement>('[data-k="from"]')!.value,
+      to: li.querySelector<HTMLInputElement>('[data-k="to"]')!.value,
+      texts: Object.fromEntries(['ko', 'ja'].map((l) => [l, Object.fromEntries([...li.querySelectorAll<HTMLInputElement>(`[data-pane="${l}"] [data-t]`)].map((i) => [i.dataset.t, i.value]))]))
+    }));
+    await api('PUT', '/api/studio/career/', items);
+    return '저장했습니다';
+  });
+
+  JSON.parse(document.getElementById('init')!.textContent!).forEach(addRow);
+  document.getElementById('add')!.addEventListener('click', () => { addRow().querySelector<HTMLInputElement>('[data-k="from"]')!.focus(); guard.mark(); });
+  showLang();
+</script>
+
+<style>
+  .career-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+  .career-list :global(.career-item) { padding: 16px; background: var(--s1); display: flex; flex-direction: column; gap: 12px; }
+  .career-list :global(.career-item .field input) { background: var(--mod); }
+  .career-list :global(.calc) { min-height: 44px; display: flex; align-items: center; color: var(--h); font-size: 15px; }
+  .career-list :global(.row-tools) { margin: 0; display: flex; gap: 6px; justify-content: flex-end; }
+</style>

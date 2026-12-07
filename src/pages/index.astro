@@ -1,0 +1,129 @@
+---
+// 홈: 01 최신 글 · 02 모든 글(작성일 최신순, 폴더 칩) · 03 태그
+import Shell from '../layouts/Shell.astro';
+import PostRow from '../components/PostRow.astro';
+import SectionHead from '../components/SectionHead.astro';
+import Cover from '../components/Cover.astro';
+import Icon from '../components/Icon.astro';
+import { fmtDate } from '../lib/vault';
+import { t, path } from '../lib/i18n';
+const lang = Astro.locals.lang;
+const d = t(lang);
+const v = await Astro.locals.vault();
+const posts = v.allPosts();
+const folders = v.allFolders().filter((f) => posts.some((p) => p.folder === f));
+const top = posts[0];
+const tags = Object.entries(posts.flatMap((p) => p.tags).reduce<Record<string, number>>((a, t) => ((a[t] = (a[t] ?? 0) + 1), a), {})).sort((a, b) => b[1] - a[1]);
+---
+<Shell title="bbang" nav="home" description={v.profile.headline ?? d.siteDesc}>
+  {top && (
+    <a class="mod hov latest" href={top.url}>
+      <Cover folder={top.folder} class="latest-cover" eager />
+      <span class="latest-body">
+        <span class="eyebrow"><span class="num">01</span>{d.latest}<span style="margin-left: auto">{fmtDate(top.date)}</span></span>
+        <span class="m" style="display: flex; align-items: center; gap: 8px"><span class={`ico ${top.folder.kind}`} aria-hidden="true"></span>{top.folder.title} {top.no}</span>
+        <span class="tt latest-title" lang={top.textLang}>{top.title}</span>
+        {top.description && <span style="font-size: 15px; color: var(--sec)">{top.description}</span>}
+        <span class="m" style="margin-top: auto">{d.minRead(top.minutes)}</span>
+      </span>
+    </a>
+  )}
+
+  <section class="mod" style="padding: var(--pad-y) var(--pad-x)">
+    <SectionHead as="h1" no="02" title={d.allPosts} id="list-title">
+      <Fragment slot="meta"><span id="count">{posts.length}</span>{lang === 'ja' ? '件' : '편'} · {d.newestFirst}</Fragment>
+    </SectionHead>
+    <span id="words" hidden data-all={d.allPosts} data-found={d.foundPosts} data-folder={d.folderPosts('{f}')}></span>
+    <label class="search">
+      <Icon name="search" />
+      <span class="sr">{d.search}</span>
+      <input id="q" type="search" placeholder={d.searchPh} autocomplete="off" enterkeyhint="search" />
+      <kbd class="m" aria-hidden="true">/</kbd>
+    </label>
+    <p style="margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 6px" role="group" aria-label={d.filterBy}>
+      <button type="button" class="chip" data-pick="" aria-pressed="true">{d.all} <span class="m" style="color: inherit">{posts.length}</span></button>
+      {folders.map((f) => (
+        <button type="button" class="chip" data-pick={f.slug} data-name={f.title} aria-pressed="false">
+          <span class={`ico ${f.kind}`} aria-hidden="true"></span>{f.title} <span class="m" style="color: inherit">{posts.filter((p) => p.folder === f).length}</span>
+        </button>
+      ))}
+    </p>
+    <ul class="list" id="posts">
+      {posts.map((p) => <PostRow post={p} />)}
+    </ul>
+    <p id="empty" class="empty" hidden>{d.noMatch} <button type="button" class="key small" id="reset">{d.clear}</button></p>
+  </section>
+
+  {tags.length > 0 && (
+    <section class="mod pad">
+      <SectionHead no="03" title={d.tags} meta={d.nTags(tags.length)} />
+      <p style="margin: 0; display: flex; flex-wrap: wrap; gap: 6px">
+        {tags.map(([t, n]) => <a class="chip" href={path(`/tags/${encodeURIComponent(t)}/`, lang)}>#{t} <span class="m">{n}</span></a>)}
+      </p>
+    </section>
+  )}
+</Shell>
+
+<script>
+  // 검색 + 폴더 칩으로 목록 거르기. 상태는 주소(?f=폴더&q=검색어)에 남아 공유 · 뒤로 가기가 됨
+  // 자바스크립트가 없으면 전체 목록 그대로
+  const chips = [...document.querySelectorAll<HTMLButtonElement>('[data-pick]')];
+  const rows = document.querySelectorAll<HTMLLIElement>('#posts > li');
+  const title = document.getElementById('list-title')!;
+  const count = document.getElementById('count')!;
+  const q = document.getElementById('q') as HTMLInputElement;
+  const empty = document.getElementById('empty')!;
+  const url = new URL(location.href);
+  let pick = url.searchParams.get('f') ?? '';
+  if (!chips.some((c) => c.dataset.pick === pick)) pick = '';
+  q.value = url.searchParams.get('q') ?? '';
+
+  const apply = () => {
+    const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    let n = 0;
+    rows.forEach((r) => {
+      const show = (!pick || r.dataset.folder === pick) && words.every((w) => r.dataset.find!.includes(w));
+      r.hidden = !show;
+      if (show) n++;
+    });
+    chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.pick === pick)));
+    const chip = chips.find((c) => c.dataset.pick === pick);
+    const w = document.getElementById('words')!.dataset;
+    title.textContent = words.length ? w.found! : pick ? w.folder!.replace('{f}', chip?.dataset.name ?? '') : w.all!;
+    count.textContent = String(n);
+    empty.hidden = n > 0;
+    const next = new URL(location.href);
+    pick ? next.searchParams.set('f', pick) : next.searchParams.delete('f');
+    q.value.trim() ? next.searchParams.set('q', q.value.trim()) : next.searchParams.delete('q');
+    history.replaceState(null, '', next);
+  };
+  chips.forEach((chip) => chip.addEventListener('click', () => { pick = chip.dataset.pick ?? ''; apply(); }));
+  q.addEventListener('input', apply);
+  document.getElementById('reset')!.addEventListener('click', () => { pick = ''; q.value = ''; apply(); q.focus(); });
+  // '/' 키로 검색칸으로
+  addEventListener('keydown', (e) => {
+    const t = e.target as HTMLElement;
+    if (e.key === '/' && !/INPUT|TEXTAREA/.test(t.tagName) && !t.isContentEditable) { e.preventDefault(); q.focus(); }
+    if (e.key === 'Escape' && t === q) { q.value = ''; apply(); }
+  });
+  if (pick || q.value) apply();
+</script>
+
+<style>
+  .latest { display: grid; grid-template-columns: 1fr 1fr; }
+  .latest :global(.latest-cover) { min-height: 240px; }
+  .latest-body { padding: var(--pad-y) var(--pad-x); display: flex; flex-direction: column; gap: 8px; }
+  .search {
+    display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 0 8px 0 16px; min-height: 44px;
+    border: 1px solid var(--rule); border-radius: var(--r-pill); background: var(--s1); color: var(--mute);
+  }
+  .search:focus-within { border-color: var(--h); }
+  .search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--h); font: inherit; font-size: 15px; outline: none; padding: 10px 0; }
+  .search input::placeholder { color: var(--dim); }
+  .search kbd { padding: 1px 8px; border: 1px solid var(--rule); border-radius: 6px; font-family: inherit; }
+  .empty { margin: 0; padding: 28px 0 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: var(--sec); }
+  .empty[hidden] { display: none; }
+  .latest-title { font-size: var(--fs-title); font-weight: 600; color: var(--h); line-height: 1.35; }
+  @media (max-width: 640px) { .search kbd { display: none; } }
+  @media (max-width: 760px) { .latest { grid-template-columns: 1fr; } .latest :global(.latest-cover) { min-height: 180px; } }
+</style>

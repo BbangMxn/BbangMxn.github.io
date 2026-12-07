@@ -1,0 +1,29 @@
+{
+  // Cloudflare Workers 설정 — 사이트 전체가 Worker 하나로 돎
+  // database_id 는 실제 D1을 만든 뒤 채움 (그 전에는 로컬 흉내 D1만 씀)
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bbang-blog",
+  "main": "@astrojs/cloudflare/entrypoints/server",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./dist", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bbang-blog",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "bbang-blog-media" }
+  ],
+  "vars": {
+    // GitHub 로그인: OAuth 앱 Client ID 와 글 관리를 허락할 GitHub 아이디(쉼표로 여럿)
+    // 비밀값 GITHUB_CLIENT_SECRET · SESSION_SECRET 은 wrangler secret put 으로 (여기에 쓰지 않음)
+    "GITHUB_CLIENT_ID": "",
+    "ALLOWED_GITHUB": "BbangMxn",
+    "SITE_URL": "https://example.com"
+  }
+}

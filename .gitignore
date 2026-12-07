@@ -1,5 +1,13 @@
-# Dependencies and generated site output
-/node_modules/
-/public/
-/quartz/.quartz-cache/
-*.tsbuildinfo
+node_modules/
+dist/
+.astro/
+.env
+.env.*
+.DS_Store
+content/.obsidian/workspace*.json
+content/.trash/
+
+# 가져오기 중간 파일 · 로컬 흉내 D1/R2
+.import/
+.wrangler/
+.dev.vars

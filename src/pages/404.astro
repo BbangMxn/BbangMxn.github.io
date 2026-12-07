@@ -1,0 +1,15 @@
+---
+import Shell from '../layouts/Shell.astro';
+import { t, path } from '../lib/i18n';
+const lang = Astro.locals.lang;
+const d = t(lang);
+Astro.response.status = 404;
+---
+<Shell title={d.notFound}>
+  <section class="mod" style="padding: var(--pad-y) var(--pad-x)">
+    <p class="eyebrow" style="margin: 0 0 10px"><span class="num">404</span>{d.notFound}</p>
+    <h1 style="margin: 0 0 8px; font-size: var(--fs-title)">{d.notFoundTitle}</h1>
+    <p style="margin: 0 0 16px; color: var(--sec)">{d.notFoundBody}</p>
+    <a class="key" href={path('/', lang)}>{d.goHome}</a>
+  </section>
+</Shell>

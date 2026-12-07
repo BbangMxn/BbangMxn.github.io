@@ -1,0 +1,11 @@
+---
+// 폴더 · 프로젝트 정보 (#00): 작업 공간 안에서 프로필 고치듯이 편집 · /studio/folders/new/ 는 새 폴더
+import Studio from '../../../layouts/Studio.astro';
+import Workspace from '../../../components/studio/Workspace.astro';
+const raw = Astro.params.id ?? '';
+const folderId = raw === 'new' ? 'new' : Number(raw);
+if (folderId !== 'new' && (!Number.isInteger(folderId) || folderId <= 0)) return Astro.redirect('/studio/');
+---
+<Studio title="폴더 · 프로젝트" nav="folders" app>
+  <Workspace folderId={folderId} />
+</Studio>

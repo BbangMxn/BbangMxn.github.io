@@ -1,0 +1,37 @@
+---
+// 프로젝트 정보: 대표 이미지 · 언어(첫 번째 메인) · 역할 · 결과 · 링크
+import Cover from './Cover.astro';
+import type { Folder } from '../lib/vault';
+import { t } from '../lib/i18n';
+interface Props { folder: Folder; heading?: 'h1' | 'h2' }
+const { folder, heading = 'h1' } = Astro.props;
+const d = folder.data;
+const w = t(Astro.locals.lang);
+const H = heading;
+---
+<section class="mod facts">
+  <Cover folder={folder} class="facts-cover" eager />
+  <div style="padding: var(--pad-y) var(--pad-x)">
+    <p class="eyebrow" style="margin: 0 0 10px"><span class="ico project" aria-hidden="true"></span>{d.state ?? w.project}<span style="margin-left: auto">{d.period}</span></p>
+    <H style="margin: 0; font-size: var(--fs-display); line-height: 1.3">{folder.title}</H>
+    {d.line && <p style="margin: 4px 0 14px; font-size: 15px; color: var(--sec)">{d.line}</p>}
+    {d.langs.length > 0 && (
+      <p style="margin: 0 0 14px; display: flex; flex-wrap: wrap; gap: 6px">
+        {d.langs.map((l, i) => <span class={i === 0 ? 'chip on' : 'chip'}>{i === 0 ? `${l} · ${w.main}` : l}</span>)}
+      </p>
+    )}
+    <dl class="facts-dl">
+      {d.role && <><dt class="m">{w.role}</dt><dd>{d.role}</dd></>}
+      {d.result && <><dt class="m">{w.result}</dt><dd style="color: var(--acc)">{d.result}</dd></>}
+      {d.link && <><dt class="m">{w.link}</dt><dd>{d.link.startsWith('http') ? <a href={d.link}>{d.link.replace(/^https?:\/\//, '')} ↗</a> : d.link}</dd></>}
+    </dl>
+  </div>
+</section>
+
+<style>
+  .facts { display: grid; grid-template-columns: 1.1fr 1fr; }
+  .facts :global(.facts-cover) { min-height: 260px; }
+  .facts-dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; font-size: 14px; }
+  .facts-dl dd { margin: 0; }
+  @media (max-width: 760px) { .facts { grid-template-columns: 1fr; } .facts :global(.facts-cover) { min-height: 200px; } }
+</style>

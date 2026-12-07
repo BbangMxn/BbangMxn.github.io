@@ -1,0 +1,121 @@
+---
+// 글 관리 틀 — 공개 사이트와 같은 색 · 부품, 왼쪽 프로필 대신 관리 메뉴
+// 들어오려면 GitHub 로그인 (개발 서버에서는 바로)
+import { Font } from 'astro:assets';
+import '../styles/tokens.css';
+import '../styles/base.css';
+import '../styles/prose.css';
+import Icon from '../components/Icon.astro';
+interface Props { title: string; nav?: 'posts' | 'folders' | 'profile' | 'career'; app?: boolean }
+const { title, nav, app = false } = Astro.props;
+const items = [
+  { key: 'posts', href: '/studio/', label: '글' },
+  { key: 'folders', href: '/studio/folders/', label: '폴더 · 프로젝트' },
+  { key: 'profile', href: '/studio/profile/', label: '프로필' },
+  { key: 'career', href: '/studio/career/', label: '경력' }
+] as const;
+const user = Astro.locals.user;
+---
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{title} — bbang 글 관리</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<Font cssVariable="--font-sans" preload />
+<Font cssVariable="--font-mono" />
+<script is:inline>
+  (() => {
+    const saved = localStorage.getItem('theme');
+    document.documentElement.dataset.theme = saved || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  })();
+</script>
+</head>
+<body>
+<div class:list={["page", { app }]}>
+  <div class="top-wrap">
+    <header class="mod top">
+      <a href="/studio/" class="logo"><span class="logo-mark" aria-hidden="true">b</span><span class="logo-name">BbangMxn</span><span class="logo-sub">글 관리</span></a>
+      <nav aria-label="관리 메뉴" class="menu">
+        {items.map((i) => <a class="key" href={i.href} aria-current={nav === i.key ? 'page' : undefined}>{i.label}</a>)}
+      </nav>
+      <a class="key" href="/" target="_blank" rel="noopener"><Icon name="external" />사이트</a>
+    </header>
+  </div>
+  <main id="main" class:list={["stack", app ? "studio-app" : "studio-main"]}><slot /></main>
+  {!app && <footer class="mod foot">
+    <span class="m">{user === 'local' ? '로컬 개발 — 로그인 없이 열림' : `GitHub 로그인: ${user}`}</span>
+    {user !== 'local' && <form method="post" action="/auth/logout/" style="margin: 0 0 0 auto"><button class="key small">로그아웃</button></form>}
+  </footer>}
+</div>
+</body>
+</html>
+
+<style is:global>
+  :root { --header-h: 58px; }
+  .page { min-height: calc(100dvh - var(--page) * 2); display: grid; grid-template-rows: auto 1fr auto; gap: var(--gap); }
+  .top-wrap { position: sticky; top: 0; z-index: 20; margin: 0 calc(-1 * var(--page)) calc(-1 * var(--gap)); padding: 0 var(--page) var(--gap); background: var(--bg); }
+  .top { position: relative; display: flex; align-items: center; gap: 6px; padding: 8px 10px 8px 12px; min-height: var(--header-h); flex-wrap: wrap; }
+  .logo { display: inline-flex; align-items: center; gap: 10px; margin-right: auto; white-space: nowrap; color: var(--h); }
+  .logo-mark { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--acc); color: var(--onacc); font-size: 17px; font-weight: 600; line-height: 1; padding-bottom: 2px; }
+  .logo-name { font-size: 17px; font-weight: 600; }
+  .logo-sub { font-size: 14px; color: var(--mute); padding-left: 10px; border-left: 1px solid var(--rule); line-height: 1.1; }
+  .menu { display: flex; gap: var(--gap); flex-wrap: wrap; }
+  .foot { padding: 12px var(--pad-x); display: flex; align-items: center; gap: 12px; }
+  .studio-main { max-width: 1280px; width: 100%; margin: 0 auto; }
+  /* 글쓰기 작업 공간: 화면 높이에 맞추고 칸마다 따로 스크롤 */
+  .page.app { height: calc(100dvh - var(--page) * 2); min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
+  .studio-app { min-height: 0; }
+  @media (max-width: 760px) { .page.app { height: auto; } }
+
+  /* 입력 */
+  .hint { margin: 0; font-size: 14px; color: var(--sec); line-height: 1.6; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+  .fields.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .field { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .field.wide { grid-column: 1 / -1; }
+  .field > span { font-size: 13px; color: var(--mute); }
+  .input, .field input:not([type='checkbox']), .field textarea, .field select {
+    width: 100%; min-height: 44px; padding: 10px 14px; font: inherit; font-size: 15px; color: var(--h);
+    background: var(--s1); border: 1px solid var(--rule); border-radius: 12px; resize: vertical;
+  }
+  .field textarea.code { font-family: var(--mono); font-size: 14px; line-height: 1.7; min-height: 420px; }
+  :is(.input, .field input, .field textarea, .field select):focus { outline: none; border-color: var(--h); }
+  .check { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--h); cursor: pointer; }
+  .check input { width: 18px; height: 18px; accent-color: var(--acc); }
+
+  /* 언어 탭 */
+  .tabs { display: flex; gap: 6px; margin: 0 0 14px; flex-wrap: wrap; align-items: center; }
+  .tabs .key[aria-selected='true'] { background: var(--h); color: var(--bg); border-color: var(--h); }
+  .tabs .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--btn); }
+  .tabs .dot.on { background: var(--acc); }
+  [data-pane][hidden] { display: none; }
+
+  /* 저장 줄 */
+  .savebar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px var(--pad-x); box-shadow: 0 calc(var(--gap) * -1) 0 var(--bg); }
+  .status { margin-right: auto; font-size: 14px; color: var(--sec); }
+  .status[data-kind='warn'] { color: var(--h); }
+  .status[data-kind='ok'] { color: var(--acc); }
+  .status[data-kind='error'] { color: #E5484D; }
+  .key.danger { border-color: #E5484D; color: #E5484D; }
+  .key:disabled { opacity: .5; cursor: wait; }
+
+  /* 목록 표 */
+  .rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+  .rows > li { border-bottom: 1px solid var(--rule); }
+  .rows a.r { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 4px 16px; align-items: baseline; padding: 12px; margin: 0 -12px; }
+  .rows a.r:hover { background: var(--s3); }
+  .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 1px 8px; border-radius: var(--r-pill); border: 1px solid var(--rule); color: var(--mute); }
+  .badge.on { border-color: var(--acc); color: var(--h); }
+  .badge.draft { border-style: dashed; }
+
+  @media (max-width: 760px) {
+    .fields, .fields.three { grid-template-columns: minmax(0, 1fr); }
+    .rows a.r { grid-template-columns: 1fr; }
+    .logo-sub { display: none; }
+    .menu { order: 3; width: 100%; }
+    .menu .key { flex: 1; padding: 0 8px; }
+  }
+</style>

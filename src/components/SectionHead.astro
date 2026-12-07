@@ -1,0 +1,18 @@
+---
+// 구역 제목 — 모든 화면에서 같은 모양: [번호] 제목 ……… 보조 설명
+// no: 한 화면에 구역이 여럿일 때만 ('01'). meta는 문자열 또는 slot="meta"
+interface Props { title: string; no?: string; meta?: string; as?: 'h1' | 'h2'; id?: string }
+const { title, no, meta, as: H = 'h2', id } = Astro.props;
+---
+<div class="sec-head">
+  <H class="sec-title">
+    {no && <span class="num" aria-hidden="true">{no}</span>}
+    <span id={id}>{title}</span>
+  </H>
+  {(meta || Astro.slots.has('meta')) && <span class="m sec-meta"><slot name="meta">{meta}</slot></span>}
+</div>
+
+<style>
+  .sec-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin: 0 0 14px; }
+  .sec-title { margin: 0; display: flex; align-items: baseline; gap: 10px; font-size: var(--fs-section); line-height: 1.35; }
+</style>

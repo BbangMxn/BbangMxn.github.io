@@ -1,0 +1,40 @@
+---
+// 목록 줄: 날짜 · 제목(+요약) · 폴더 번호 · 읽는 시간 (디자인 패턴 04 목록 줄)
+import { fmtDate, type Post } from '../lib/vault';
+import { t } from '../lib/i18n';
+interface Props { post: Post; showFolder?: boolean; numbered?: boolean }
+const { post, showFolder = true, numbered = false } = Astro.props;
+const d = t(Astro.locals.lang);
+---
+<li data-folder={post.folder.slug} data-find={[post.title, post.description, post.folder.title, ...post.tags].filter(Boolean).join(' ').toLowerCase()}>
+  <a class="hov row" href={post.url}>
+    <span class="m row-date">{numbered ? post.no : fmtDate(post.date)}</span>
+    <span class="row-main">
+      <span class="tt row-title" lang={post.textLang}>{post.title}</span>
+      {post.description && <span class="row-desc">{post.description}</span>}
+    </span>
+    {showFolder
+      ? <span class="m row-meta"><span class={`ico ${post.folder.kind}`} aria-hidden="true"></span>{post.folder.title} {post.no}</span>
+      : <span class="m row-meta">{fmtDate(post.date)}</span>}
+    <span class="m row-min">{d.min(post.minutes)}</span>
+  </a>
+</li>
+
+<style is:global>
+  .row { display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 14px 12px; margin: 0 -12px; align-items: baseline; transition: background-color .15s; }
+  .row:hover { background: var(--s3); }
+  .row-date { width: 86px; flex: none; }
+  .row-main { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .row-title { font-size: 17px; font-weight: 500; color: var(--h); line-height: 1.5; }
+  .row-desc { font-size: 14px; color: var(--mute); }
+  .row-meta { display: inline-flex; align-items: center; gap: 8px; }
+  .row-min { min-width: 36px; text-align: right; }
+  .row-title { font-size: var(--fs-body); }
+  @media (max-width: 560px) {
+    .row { gap: 2px 12px; padding: 12px; }
+    .row-date { width: auto; order: -1; }
+    .row-main { flex-basis: 100%; order: 0; }
+    .row-meta { order: 1; }
+    .row-min { order: 2; width: auto; margin-left: auto; }
+  }
+</style>

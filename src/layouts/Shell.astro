@@ -1,0 +1,210 @@
+---
+// 공통 틀: 헤더(위에 고정) + 왼쪽 고정 프로필 + 오른쪽 본문 (디자인 패턴 05)
+// 넓은 화면: 프로필 | 본문 / 900px 이하: 프로필이 본문 위로 접힘
+import { Font } from 'astro:assets';
+import '../styles/tokens.css';
+import '../styles/base.css';
+import '../styles/prose.css';
+import Profile from '../components/Profile.astro';
+import Icon from '../components/Icon.astro';
+import { t, path, splitLang, other, LANG_NAME, LANGS } from '../lib/i18n';
+
+interface Props {
+  title: string;
+  description?: string;
+  nav?: 'home' | 'projects' | 'portfolio' | 'none';
+  progress?: boolean;   // 글 읽기: 헤더 아래 읽은 만큼 선
+}
+const { title, description, nav = 'none', progress = false } = Astro.props;
+const lang = Astro.locals.lang;
+const d = t(lang);
+const { profile } = await Astro.locals.vault();
+const items = [
+  { key: 'home', href: path('/', lang), label: d.home },
+  { key: 'projects', href: path('/projects/', lang), label: d.projects },
+  { key: 'portfolio', href: path('/portfolio/', lang), label: d.portfolio }
+] as const;
+const fullTitle = title === 'bbang' ? `bbang · ${d.site}` : `${title} — bbang`;
+// 언어 바꾸기: 같은 화면의 다른 언어 주소
+const { rest } = splitLang(Astro.locals.path);
+const site = Astro.site ?? new URL('https://example.com');
+const canonical = new URL(path(rest, lang), site);
+const switchTo = other(lang);
+const owner = profile.name ?? 'bbang';
+---
+<!doctype html>
+<html lang={lang}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{fullTitle}</title>
+{description && <meta name="description" content={description}>}
+<link rel="canonical" href={canonical}>
+{LANGS.map((l) => <link rel="alternate" hreflang={l} href={new URL(path(rest, l), site)} />)}
+<link rel="alternate" hreflang="x-default" href={new URL(rest, site)} />
+<meta property="og:title" content={fullTitle}>
+{description && <meta property="og:description" content={description}>}
+<meta property="og:type" content={progress ? 'article' : 'website'}>
+<meta property="og:url" content={canonical}>
+<meta property="og:locale" content={lang === 'ja' ? 'ja_JP' : 'ko_KR'}>
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="application/rss+xml" title="bbang" href={path('/rss.xml', lang)}>
+<link rel="sitemap" href="/sitemap.xml">
+<Font cssVariable="--font-sans" preload />
+<Font cssVariable="--font-mono" />
+<script is:inline>
+  // 처음엔 기기 설정, 고르면 저장 — 그리기 전에 적용해 깜빡임 방지
+  (() => {
+    const saved = localStorage.getItem('theme');
+    document.documentElement.dataset.theme = saved || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  })();
+</script>
+</head>
+<body>
+<a class="skip" href="#main">{d.skip}</a>
+<div class="page">
+  <div class="top-wrap">
+  <header class="mod top">
+    <a href={path('/', lang)} class="logo" aria-label={`BbangMxn ${d.home}`}><span class="logo-mark" aria-hidden="true">b</span><span class="logo-name">BbangMxn</span></a>
+    <nav aria-label={d.menu} class="menu">
+      {items.map((i) => <a class="key" href={i.href} aria-current={nav === i.key ? 'page' : undefined}>{i.label}</a>)}
+    </nav>
+    <a class="key lang-key" href={path(rest, switchTo)} hreflang={switchTo} lang={switchTo}>{LANG_NAME[switchTo]}</a>
+    <button type="button" class="key icon-key" id="theme" aria-label={d.themeLabel}>
+      <span data-when="dark"><Icon name="sun" /><span class="key-text">{d.toLight}</span></span>
+      <span data-when="light"><Icon name="moon" /><span class="key-text">{d.toDark}</span></span>
+    </button>
+    {progress && <span class="progress" aria-hidden="true"><span id="progress-bar"></span></span>}
+  </header>
+  </div>
+
+  <div class="shell">
+    <aside class="side" aria-label={d.profile}><Profile compact={nav !== 'portfolio'} /><div class="mod side-fill" aria-hidden="true"></div></aside>
+    <main id="main" class="stack main" tabindex="-1"><slot /></main>
+  </div>
+
+  <footer class="mod foot">
+    <span class="m">© {new Date().getFullYear()} {owner}</span>
+    <nav aria-label={d.footMenu} class="foot-nav">
+      {items.map((i) => <a class="m" href={i.href}>{i.label}</a>)}
+      <a class="m" href={path('/rss.xml', lang)}><Icon name="rss" size={14} />RSS</a>
+    </nav>
+  </footer>
+</div>
+
+<a href="#main" class="key to-top" id="to-top" aria-label={d.toTop} hidden><Icon name="arrow-left" class="up" /></a>
+
+<script>
+  import { parseYM, careerFactLabel, durationLabel } from '../lib/period';
+  const pageLang = document.documentElement.lang === 'ja' ? 'ja' : 'ko';
+  const root = document.documentElement;
+  document.getElementById('theme')?.addEventListener('click', () => {
+    const next = root.dataset.theme === 'light' ? 'dark' : 'light';
+    root.dataset.theme = next;
+    localStorage.setItem('theme', next);
+  });
+
+  // 맨 위로 버튼 · 읽은 만큼 선
+  const toTop = document.getElementById('to-top')!;
+  const bar = document.getElementById('progress-bar');
+  let ticking = false;
+  const onScroll = () => {
+    ticking = false;
+    const y = window.scrollY;
+    toTop.hidden = y < 700;
+    if (bar) {
+      const max = root.scrollHeight - innerHeight;
+      bar.style.transform = `scaleX(${max > 0 ? Math.min(1, y / max) : 0})`;
+    }
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
+  toTop.addEventListener('click', (e) => {
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    document.getElementById('main')?.focus({ preventScroll: true });
+  });
+
+  // 경력 기간: 다시 빌드하지 않아도 오늘 날짜로 갱신
+  document.querySelectorAll<HTMLElement>('[data-career-since]').forEach((el) => {
+    const s = parseYM(el.dataset.careerSince);
+    if (s) el.textContent = careerFactLabel(s, pageLang);
+  });
+  document.querySelectorAll<HTMLElement>('[data-len-from]').forEach((el) => {
+    const s = parseYM(el.dataset.lenFrom);
+    if (s) el.textContent = durationLabel(s, parseYM(el.dataset.lenTo), pageLang);
+  });
+</script>
+
+<style is:global>
+  :root { --header-h: 58px; }
+  html { scroll-padding-top: calc(var(--header-h) + 16px); }
+  .skip { position: absolute; left: -9999px; top: 8px; z-index: 30; background: var(--h); color: var(--bg); padding: 8px 12px; }
+  .skip:focus { left: 8px; }
+  .page { min-height: calc(100dvh - var(--page) * 2); display: grid; grid-template-rows: auto 1fr auto; gap: var(--gap); }
+
+  /* 헤더: 스크롤해도 위에 고정. 바깥 띠가 바탕색으로 위 · 아래 틈을 가림 */
+  .top-wrap {
+    position: sticky; top: 0; z-index: 20;
+    margin: 0 calc(-1 * var(--page)) calc(-1 * var(--gap));
+    padding: 0 var(--page) var(--gap);
+    background: var(--bg);
+  }
+  .top {
+    position: relative;
+    display: flex; align-items: center; gap: 6px; padding: 8px 10px 8px 12px;
+    min-height: var(--header-h);
+  }
+  .logo { display: inline-flex; align-items: center; gap: 10px; margin-right: auto; white-space: nowrap; color: var(--h); }
+  .logo:hover { color: var(--h); }
+  .logo-mark {
+    width: 32px; height: 32px; border-radius: 50%; flex: none;
+    display: grid; place-items: center;
+    background: var(--acc); color: var(--onacc);
+    font-size: 17px; font-weight: 600; line-height: 1; padding-bottom: 2px;
+    transition: transform .2s;
+  }
+  .logo:hover .logo-mark { transform: rotate(-12deg); }
+  .logo-name { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+  .menu { display: flex; gap: var(--gap); }
+  .icon-key { padding: 0 12px; }
+  .lang-key { padding: 0 14px; font-size: 14px; }
+  .icon-key > span { display: none; align-items: center; gap: 8px; }
+  [data-theme='dark'] .icon-key [data-when='dark'], [data-theme='light'] .icon-key [data-when='light'] { display: inline-flex; }
+  .progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; overflow: hidden; }
+  .progress > span { display: block; height: 100%; background: var(--acc); transform-origin: 0 50%; transform: scaleX(0); }
+
+  .shell { display: grid; grid-template-columns: clamp(280px, 22vw, 380px) minmax(0, 1fr); gap: var(--gap); align-items: stretch; }
+  .side { display: flex; flex-direction: column; gap: var(--gap); }
+  .side .pf { top: calc(var(--header-h) + var(--gap)) !important; }
+  .side-fill { flex: 1; }
+  .main { outline: none; }
+  /* 오른쪽이 왼쪽보다 짧으면 마지막 구역이 남는 높이까지 늘어남 (빈 띠 없음) */
+  .main > :last-child { flex-grow: 1; }
+
+  .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px var(--pad-x); }
+  .foot-nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+  .foot-nav a { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); min-height: 28px; }
+  .foot-nav a:hover { color: var(--acc); }
+
+  .to-top { position: fixed; right: 16px; bottom: 16px; z-index: 15; width: 46px; height: 46px; padding: 0; background: var(--mod); box-shadow: 0 4px 16px rgb(0 0 0 / .18); }
+  .to-top .up { transform: rotate(90deg); }
+  .to-top[hidden] { display: none; }
+
+  @media (max-width: 900px) {
+    .shell { grid-template-columns: minmax(0, 1fr); }
+    .side-fill { display: none; }
+  }
+  @media (max-width: 640px) {
+    :root { --header-h: 102px; }
+    .top { flex-wrap: wrap; padding: 8px 10px; }
+    .key-text { display: none; }
+    .menu { order: 3; width: 100%; }
+    .menu .key { flex: 1; padding: 0 8px; }
+    .foot-nav { margin-left: 0; width: 100%; }
+  }
+</style>
+</body>
+</html>

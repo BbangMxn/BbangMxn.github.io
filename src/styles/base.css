@@ -1,0 +1,73 @@
+/* 디자인 패턴 보드 02~04 — 글자 · 간격 · 부품 */
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  margin: 0; padding: var(--page);
+  background: var(--bg); color: var(--body);
+  font-family: var(--sans); font-size: 16px; line-height: 1.7; letter-spacing: .01em;
+  word-break: keep-all; overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--h); text-decoration: none; }
+a:hover { color: var(--acc); }
+button { font-family: inherit; cursor: pointer; }
+:where(a, button, input, summary):focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+img { max-width: 100%; height: auto; display: block; }
+h1, h2, h3 { color: var(--h); font-weight: 600; }
+
+.m { font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums; }
+.mod { background: var(--mod); min-width: 0; border-radius: var(--r); }
+.lab { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 12px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.stack { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+
+/* 버튼 */
+.key {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 0 18px; font-size: 15px; font-weight: 500;
+  border: 1px solid var(--btn); border-radius: var(--r-pill); background: transparent; color: var(--h);
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+.key:hover { border-color: var(--h); background: var(--s1); color: var(--h); }
+.key[aria-current='page']:hover { background: var(--h); }
+.key[aria-current='page'] { background: var(--h); color: var(--bg); border-color: var(--h); }
+.key.primary { background: var(--acc); border-color: var(--acc); color: var(--onacc); }
+.key.primary:hover { filter: brightness(1.08); color: var(--onacc); }
+.key.small { min-height: 36px; padding: 0 14px; font-size: 14px; }
+.key .icon { flex: none; }
+.pad { padding: var(--pad-y) var(--pad-x); }
+/* 구역 번호 (SectionHead · 카드 안 작은 제목) */
+.num { font-size: 13px; font-weight: 500; color: var(--acc); font-variant-numeric: tabular-nums; }
+.eyebrow { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--mute); }
+.h-section { margin: 0; font-size: var(--fs-section); }
+
+/* 칩 */
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 5px 12px; border: 0; border-radius: var(--r-pill); background: var(--s2); color: var(--body); }
+.chip[aria-pressed='true'], .chip.on { background: var(--h); color: var(--bg); }
+.chip.main { border: 1px solid var(--acc); color: var(--h); background: transparent; }
+.chip.sub { border: 1px solid var(--rule); color: var(--sec); background: transparent; }
+
+/* 폴더 표시 · 상태 점 */
+.ico { width: 8px; height: 8px; flex: none; display: inline-block; border-radius: 50%; }
+.ico.project { background: var(--acc); }
+.ico.note { border: 1px solid var(--mute); }
+.led { width: 7px; height: 7px; flex: none; display: inline-block; border-radius: 50%; background: var(--btn); }
+.led.on { background: var(--acc); }
+
+/* 목록 · hover */
+.hov:hover .tt { color: var(--acc); }
+.list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.list > li { border-bottom: 1px solid var(--rule); }
+
+/* 이미지 자리 */
+.ph { background: var(--s2); display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: var(--r-in); }
+
+/* 안쪽 카드: 모서리를 한 단계 작게, 안의 이미지는 카드 모서리를 따름 */
+.inner { background: var(--s1); border-radius: var(--r-in); overflow: hidden; }
+.inner .ph { border-radius: 0; }
+.ph img { width: 100%; height: 100%; object-fit: cover; }
+
+/* 표 */
+table { width: 100%; border-collapse: collapse; }
+th { font-family: var(--mono); font-size: 12px; font-weight: 400; color: var(--dim); text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule); }
+td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }

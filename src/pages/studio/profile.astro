@@ -1,0 +1,186 @@
+---
+// 프로필 편집: 사진 · 경력 시작 · 연락 · 기술은 공통, 이름 · 소개 · 지금 · 주력 · 목표는 한국어 / 일본어 따로
+import Studio from '../../layouts/Studio.astro';
+import SectionHead from '../../components/SectionHead.astro';
+import Icon from '../../components/Icon.astro';
+import { getProfile } from '../../lib/studio';
+const profile = await getProfile();
+const safe = (v: unknown) => JSON.stringify(v).replace(/</g, String.fromCharCode(92) + 'u003c');
+---
+<Studio title="프로필" nav="profile">
+  <form id="form" class="stack" novalidate>
+    <section class="mod pad">
+      <SectionHead as="h1" no="01" title="사진" meta="사진을 누르면 얼굴 위치를 맞춥니다" />
+      <div class="photo-row">
+        <button type="button" class="photo" id="photo" aria-label="사진에서 얼굴 위치 고르기">
+          <img id="photo-img" alt="" hidden />
+          <span class="photo-empty" id="photo-empty">사진 없음</span>
+          <span class="focus" id="focus" hidden aria-hidden="true"></span>
+        </button>
+        <div class="stack" style="align-items: flex-start">
+          <label class="key primary"><Icon name="user" />사진 고르기<input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp" class="sr" /></label>
+          <button type="button" class="key" id="photo-remove">사진 빼기</button>
+          <p class="hint">정사각형으로 잘려 보입니다. 얼굴 위치 <span id="focus-text"></span></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="mod pad">
+      <SectionHead no="02" title="소개" meta="언어별" />
+      <div class="tabs" role="tablist" aria-label="언어">
+        <button type="button" class="key small" data-tab="ko" role="tab"><span class="dot"></span>한국어</button>
+        <button type="button" class="key small" data-tab="ja" role="tab"><span class="dot"></span>日本語</button>
+      </div>
+      {(['ko', 'ja'] as const).map((l) => (
+        <div data-pane={l} lang={l} class="fields">
+          <label class="field"><span>이름</span><input data-key="name" placeholder={l === 'ja' ? 'イ・ムンギュ' : ''} /></label>
+          <label class="field"><span>역할</span><input data-key="role" placeholder="Backend Engineer" /></label>
+          <label class="field wide"><span>한 줄 소개</span><textarea data-key="headline" rows="2"></textarea></label>
+          <label class="field wide"><span>지금</span><input data-key="now" /></label>
+          <label class="field"><span>주력</span><input data-key="stack" /></label>
+          <label class="field"><span>목표</span><input data-key="goal" /></label>
+        </div>
+      ))}
+      <p class="hint" style="margin-top: 10px">일본어 칸을 비우면 일본어 화면에서는 한국어 값이 나옵니다.</p>
+    </section>
+
+    <section class="mod pad">
+      <SectionHead no="03" title="경력 · 연락" meta="공통" />
+      <div class="fields">
+        <label class="field"><span>경력 시작</span><input id="careerStart" type="month" /></label>
+        <p class="field"><span>경력 (자동)</span><output id="career-out" class="calc">—</output></p>
+        <label class="field"><span>이메일</span><input id="email" inputmode="email" autocomplete="email" /></label>
+        <label class="field"><span>GitHub</span><input id="github" type="url" placeholder="https://github.com/…" /></label>
+      </div>
+    </section>
+
+    <section class="mod pad">
+      <SectionHead no="04" title="기술" meta="칩을 누르면 주력 ↔ 보조" />
+      <p class="skills" id="skills" aria-live="polite"></p>
+      <div class="add">
+        <label class="sr" for="skill-new">기술 추가</label>
+        <input id="skill-new" class="input" placeholder="기술 이름 입력 후 Enter" />
+        <button type="button" class="key" id="skill-add">추가</button>
+      </div>
+    </section>
+
+    <div class="mod savebar">
+      <span class="status" id="status" role="status">저장된 상태입니다</span>
+      <a class="key" href="/" target="_blank" rel="noopener">사이트에서 보기</a>
+      <button type="submit" class="key primary">저장</button>
+    </div>
+  </form>
+  <script is:inline id="init" type="application/json" set:html={safe(profile)}></script>
+</Studio>
+
+<script>
+  import { api, uploadFile, langTabs, langDots, saveGuard, readPane, fillPane } from '../../lib/studio-client';
+  import { parseYM, careerFactLabel, durationLabel } from '../../lib/period';
+  const form = document.getElementById('form') as HTMLFormElement;
+  const data = JSON.parse(document.getElementById('init')!.textContent!);
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const c = data.common ?? {};
+  const panes = Object.fromEntries(['ko', 'ja'].map((l) => [l, document.querySelector<HTMLElement>(`[data-pane="${l}"]`)!]));
+  for (const l of ['ko', 'ja']) fillPane(panes[l], data[l]);
+  langTabs(form);
+  langDots(form);
+
+  // 공통 칸
+  $<HTMLInputElement>('careerStart').value = c.careerStart ?? '';
+  $<HTMLInputElement>('email').value = c.email ?? '';
+  $<HTMLInputElement>('github').value = c.github ?? '';
+  const showCareer = () => {
+    const s = parseYM($<HTMLInputElement>('careerStart').value);
+    $('career-out').textContent = s ? `${careerFactLabel(s)} · ${durationLabel(s)}  /  ${careerFactLabel(s, 'ja')}` : '—';
+  };
+  $('careerStart').addEventListener('input', showCareer);
+  showCareer();
+
+  // 사진 · 얼굴 위치
+  let photo: string | null = c.photo ?? null;
+  let focus: string = c.photoFocus || '50% 30%';
+  const img = $<HTMLImageElement>('photo-img');
+  const showPhoto = (src: string | null) => { img.hidden = !src; $('focus').hidden = !src; $('photo-empty').hidden = !!src; if (src) img.src = src; };
+  const showFocus = () => { img.style.objectPosition = focus; const [x, y] = focus.split(' '); $('focus').style.left = x; $('focus').style.top = y; $('focus-text').textContent = focus; };
+  showPhoto(photo ? `/media/${photo}` : null);
+  showFocus();
+
+  const guard = saveGuard(form, $('status'), async () => {
+    await api('PUT', '/api/studio/profile/', {
+      common: {
+        photo, photoFocus: focus, careerStart: $<HTMLInputElement>('careerStart').value,
+        email: $<HTMLInputElement>('email').value, github: $<HTMLInputElement>('github').value,
+        skills: skills.map((s) => s.name), mainSkills: skills.filter((s) => s.main).map((s) => s.name)
+      },
+      ko: readPane(panes.ko),
+      ja: readPane(panes.ja)
+    });
+    return '저장했습니다 — 사이트에 바로 반영됨';
+  });
+
+  $('photo').addEventListener('click', (e) => {
+    if (img.hidden) { $('photo-file').click(); return; }
+    const r = img.getBoundingClientRect();
+    const x = Math.round(((e as MouseEvent).clientX - r.left) / r.width * 100);
+    const y = Math.round(((e as MouseEvent).clientY - r.top) / r.height * 100);
+    focus = `${Math.min(100, Math.max(0, x))}% ${Math.min(100, Math.max(0, y))}%`;
+    showFocus(); guard.mark();
+  });
+  $<HTMLInputElement>('photo-file').addEventListener('change', async (e) => {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    guard.set('올리는 중…');
+    try {
+      const r = await uploadFile(file, 'profile');
+      photo = r.key; focus = '50% 30%';
+      showPhoto(r.url); showFocus(); guard.mark();
+    } catch (err) { guard.set((err as Error).message, 'error'); }
+  });
+  $('photo-remove').addEventListener('click', () => { photo = null; showPhoto(null); guard.mark(); });
+
+  // 기술 칩
+  const main = new Set<string>(c.mainSkills ?? []);
+  const skills: { name: string; main: boolean }[] = (c.skills ?? []).map((n: string) => ({ name: n, main: main.has(n) }));
+  const renderSkills = () => {
+    const box = $('skills');
+    box.replaceChildren(...skills.map((s, i) => {
+      const chip = document.createElement('span');
+      chip.className = s.main ? 'chip main' : 'chip sub';
+      const t = document.createElement('button');
+      t.type = 'button'; t.textContent = s.name; t.setAttribute('aria-pressed', String(s.main));
+      t.title = s.main ? '주력 — 누르면 보조로' : '보조 — 누르면 주력으로';
+      t.addEventListener('click', () => { s.main = !s.main; renderSkills(); guard.mark(); });
+      const del = document.createElement('button');
+      del.type = 'button'; del.className = 'del'; del.textContent = '×'; del.setAttribute('aria-label', `${s.name} 빼기`);
+      del.addEventListener('click', () => { skills.splice(i, 1); renderSkills(); guard.mark(); });
+      chip.append(t, del);
+      return chip;
+    }));
+    if (!skills.length) box.textContent = '아직 없습니다';
+  };
+  renderSkills();
+  const addSkill = () => {
+    const input = $<HTMLInputElement>('skill-new');
+    const name = input.value.trim();
+    if (name && !skills.some((s) => s.name.toLowerCase() === name.toLowerCase())) { skills.push({ name, main: false }); renderSkills(); guard.mark(); }
+    input.value = ''; input.focus();
+  };
+  $('skill-add').addEventListener('click', addSkill);
+  $('skill-new').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addSkill(); } });
+</script>
+
+<style>
+  .photo-row { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+  .photo { position: relative; width: 200px; aspect-ratio: 1; padding: 0; border: 0; background: var(--s2); overflow: hidden; cursor: crosshair; }
+  .photo img { width: 100%; height: 100%; object-fit: cover; }
+  .photo-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--mute); font-size: 14px; cursor: pointer; }
+  .focus { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 2px rgb(0 0 0 / .45); pointer-events: none; }
+  .photo-row label { cursor: pointer; }
+  .calc { min-height: 44px; display: flex; align-items: center; color: var(--h); font-size: 15px; }
+  .skills { margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 6px; color: var(--mute); font-size: 14px; }
+  .skills :global(.chip) { padding: 0; gap: 0; overflow: hidden; }
+  .skills :global(.chip button) { border: 0; background: transparent; color: inherit; font: inherit; padding: 5px 4px 5px 12px; }
+  .skills :global(.chip .del) { padding: 5px 10px 5px 6px; color: var(--mute); }
+  .add { display: flex; gap: 8px; max-width: 480px; }
+  .add .input { flex: 1; }
+</style>
