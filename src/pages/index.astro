@@ -6,7 +6,7 @@ import SectionHead from '../components/SectionHead.astro';
 import Cover from '../components/Cover.astro';
 import Icon from '../components/Icon.astro';
 import { fmtDate } from '../lib/vault';
-import { t, path } from '../lib/i18n';
+import { t, path, langOf } from '../lib/i18n';
 const lang = Astro.locals.lang;
 const d = t(lang);
 const v = await Astro.locals.vault();
@@ -23,7 +23,7 @@ const tags = Object.entries(posts.flatMap((p) => p.tags).reduce<Record<string, n
         <span class="eyebrow"><span class="num">01</span>{d.latest}<span style="margin-left: auto">{fmtDate(top.date)}</span></span>
         <span class="m" style="display: flex; align-items: center; gap: 8px"><span class={`ico ${top.folder.kind}`} aria-hidden="true"></span>{top.folder.title} {top.no}</span>
         <span class="tt latest-title" lang={top.textLang}>{top.title}</span>
-        {top.description && <span style="font-size: 15px; color: var(--sec)">{top.description}</span>}
+        {top.description && <span style="font-size: 15px; color: var(--sec)" lang={langOf(top.description, lang)}>{top.description}</span>}
         <span class="m" style="margin-top: auto">{d.minRead(top.minutes)}</span>
       </span>
     </a>
@@ -110,8 +110,9 @@ const tags = Object.entries(posts.flatMap((p) => p.tags).reduce<Record<string, n
 </script>
 
 <style>
-  .latest { display: grid; grid-template-columns: 1fr 1fr; }
-  .latest :global(.latest-cover) { min-height: 240px; }
+  .latest { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+  /* 폭은 항상 칸에 맞춤 — 비율과 최소 높이가 부딪히면 높이만 늘고, 옆 글 칸으로 넘어가지 않음 */
+  .latest :global(.latest-cover) { width: 100%; min-width: 0; aspect-ratio: 16 / 9; min-height: 240px; align-self: stretch; }
   .latest-body { padding: var(--pad-y) var(--pad-x); display: flex; flex-direction: column; gap: 8px; }
   .search {
     display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 0 8px 0 16px; min-height: 44px;
@@ -120,7 +121,7 @@ const tags = Object.entries(posts.flatMap((p) => p.tags).reduce<Record<string, n
   .search:focus-within { border-color: var(--h); }
   .search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--h); font: inherit; font-size: 15px; outline: none; padding: 10px 0; }
   .search input::placeholder { color: var(--dim); }
-  .search kbd { padding: 1px 8px; border: 1px solid var(--rule); border-radius: 6px; font-family: inherit; }
+  .search kbd { padding: 1px 8px; border: 1px solid var(--rule); font-family: inherit; }
   .empty { margin: 0; padding: 28px 0 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: var(--sec); }
   .empty[hidden] { display: none; }
   .latest-title { font-size: var(--fs-title); font-weight: 600; color: var(--h); line-height: 1.35; }

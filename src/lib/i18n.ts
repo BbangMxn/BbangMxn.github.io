@@ -5,6 +5,14 @@ export const LANGS: Lang[] = ['ko', 'ja'];
 export const LANG_NAME: Record<Lang, string> = { ko: '한국어', ja: '日本語' };
 export const other = (l: Lang): Lang => (l === 'ko' ? 'ja' : 'ko');
 
+/** 글자가 실제로 쓰인 언어 — 일본어 화면에 번역을 비워 둔 한국어 글자가 그대로 나올 때(또는 그 반대)
+ *  lang 을 붙여 글꼴 순서 · 줄바꿈 규칙이 글자를 따라가게 함. 화면 언어와 같거나 한자 · 영문뿐이면 undefined */
+export const langOf = (text: unknown, page: Lang): Lang | undefined => {
+  const s = String(text ?? '');
+  const l = /[가-힣]/.test(s) ? 'ko' : /[぀-ヿ]/.test(s) ? 'ja' : undefined;
+  return l && l !== page ? l : undefined;
+};
+
 /** 언어 주소 붙이기: path('/projects/', 'ja') → '/ja/projects/' */
 export const path = (p: string, lang: Lang) => (lang === 'ko' ? p : `/ja${p === '/' ? '/' : p}`);
 /** 주소에서 언어 떼기: '/ja/projects/' → { lang: 'ja', rest: '/projects/' } */

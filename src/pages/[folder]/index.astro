@@ -5,7 +5,7 @@ import PostRow from '../../components/PostRow.astro';
 import ProjectFacts from '../../components/ProjectFacts.astro';
 import SectionHead from '../../components/SectionHead.astro';
 import { folderIntro } from '../../lib/vault';
-import { t, path } from '../../lib/i18n';
+import { t, path, langOf } from '../../lib/i18n';
 const lang = Astro.locals.lang;
 const d = t(lang);
 const v = await Astro.locals.vault();
@@ -16,11 +16,11 @@ const intro = v.resolve(await folderIntro(folder.id, lang));
 const isProject = folder.kind === 'project';
 ---
 <Shell title={folder.title} nav={isProject ? 'projects' : 'home'} description={folder.data.line}>
-  <p class="m crumbs"><a href={path('/', lang)}>{d.home}</a><span>/</span>{isProject && <><a href={path('/projects/', lang)}>{d.projects}</a><span>/</span></>}<span style="color: var(--h)">{folder.title}</span></p>
+  <p class="m crumbs"><a href={path('/', lang)}>{d.home}</a><span>/</span>{isProject && <><a href={path('/projects/', lang)}>{d.projects}</a><span>/</span></>}<span style="color: var(--h)" lang={langOf(folder.title, lang)}>{folder.title}</span></p>
 
   {isProject ? <ProjectFacts folder={folder} /> : (
     <section class="mod" style="padding: var(--pad-y) var(--pad-x); display: flex; align-items: center; gap: 10px">
-      <span class="ico note" aria-hidden="true"></span><h1 style="margin: 0; font-size: var(--fs-title)">{folder.title}</h1>
+      <span class="ico note" aria-hidden="true"></span><h1 style="margin: 0; font-size: var(--fs-title)" lang={langOf(folder.title, lang)}>{folder.title}</h1>
     </section>
   )}
 

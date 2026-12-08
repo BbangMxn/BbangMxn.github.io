@@ -10,9 +10,11 @@ const safe = (v: unknown) => JSON.stringify(v).replace(/</g, String.fromCharCode
   <form id="form" class="stack" novalidate>
     <section class="mod pad">
       <SectionHead as="h1" title="경력" meta="끝을 비우면 '현재' · 기간은 자동 계산" />
-      <div class="tabs" role="tablist" aria-label="언어">
-        <button type="button" class="key small" data-tab="ko" role="tab">한국어</button>
-        <button type="button" class="key small" data-tab="ja" role="tab">日本語</button>
+      <div class="tabs">
+        <div class="seg" role="tablist" aria-label="언어">
+          <button type="button" data-tab="ko" role="tab">한국어</button>
+          <button type="button" data-tab="ja" role="tab" lang="ja">日本語</button>
+        </div>
         <span style="flex: 1"></span>
         <button type="button" class="key small" id="add">＋ 경력 추가</button>
       </div>

@@ -2,7 +2,7 @@
 // 왼쪽 고정 프로필 — content/_site/profile.md
 // compact: 900px 이하에서 사진 · 이름 · 한 줄만 보이고 나머지는 "프로필 더 보기"로 접힘 (포트폴리오에서는 항상 펼침)
 import Icon from './Icon.astro';
-import { t, path } from '../lib/i18n';
+import { t, path, langOf } from '../lib/i18n';
 interface Props { compact?: boolean }
 const { compact = true } = Astro.props;
 const lang = Astro.locals.lang;
@@ -10,6 +10,7 @@ const d = t(lang);
 const v = await Astro.locals.vault();
 const p = v.profile;
 const facts = v.facts({ now: d.fNow, stack: d.fStack, goal: d.fGoal, career: d.fCareer });
+const L = (s: unknown) => langOf(s, lang);
 const initial = (p.name ?? 'b').trim().charAt(0);
 ---
 <div class:list={['stack', 'pf', { 'pf-compact': compact }]} style="position: sticky; top: var(--page); z-index: 1">
@@ -17,13 +18,13 @@ const initial = (p.name ?? 'b').trim().charAt(0);
     <span class="pf-photo" style={p.photoFocus ? `--focus: ${p.photoFocus}` : undefined}>
       {p.photo
         ? <img src={p.photo} alt={`${p.name ?? ''}`} width="380" height="380" loading="eager" fetchpriority="high" decoding="async" />
-        : <span class="pf-mono" aria-hidden="true">{initial}</span>}
+        : <span class="pf-mono dots" aria-hidden="true"><span>{initial}</span></span>}
     </span>
     <span class="pf-id">
-      <span class="pf-name">{p.name}</span>
-      <span class="pf-role">{p.role}</span>
+      <span class="pf-name" lang={L(p.name)}>{p.name}</span>
+      <span class="pf-role" lang={L(p.role)}>{p.role}</span>
     </span>
-    {p.headline && <p class="pf-headline">{p.headline}</p>}
+    {p.headline && <p class="pf-headline" lang={L(p.headline)}>{p.headline}</p>}
   </section>
 
   <details class="pf-more" open>
@@ -35,7 +36,7 @@ const initial = (p.name ?? 'b').trim().charAt(0);
             {facts.map((f) => (
               <div class="pf-fact">
                 <dt><span class={f.on ? 'led on' : 'led'} aria-hidden="true"></span>{f.k}</dt>
-                <dd data-career-since={f.since}>{f.v}</dd>
+                <dd data-career-since={f.since} lang={L(f.v)}>{f.v}</dd>
               </div>
             ))}
           </dl>
@@ -65,7 +66,8 @@ const initial = (p.name ?? 'b').trim().charAt(0);
   .pf-head { padding: var(--pad-x); display: flex; flex-direction: column; gap: 16px; }
   .pf-photo { --size: 100%; width: 100%; aspect-ratio: 1; max-height: 34vh; overflow: hidden; background: var(--s2); display: grid; place-items: center; flex: none; }
   .pf-photo :global(img) { width: 100%; height: 100%; object-fit: cover; object-position: var(--focus, 50% 30%); display: block; }
-  .pf-mono { font-size: clamp(56px, 6vw, 96px); font-weight: 600; color: var(--mute); line-height: 1; }
+  /* 사진이 없을 때: 만든 표지와 같은 모양 — 큰 글자를 왼쪽 아래에, 오른쪽은 점 무늬 */
+  .pf-mono { width: 100%; height: 100%; display: flex; align-items: flex-end; padding: clamp(12px, 1.4vw, 20px); font-size: clamp(64px, 7vw, 112px); font-weight: 600; letter-spacing: -.03em; color: var(--sec); line-height: .9; }
   .pf-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .pf-name { font-size: 26px; font-weight: 600; color: var(--h); line-height: 1.25; }
   .pf-role { font-size: 14px; color: var(--mute); }
@@ -91,7 +93,8 @@ const initial = (p.name ?? 'b').trim().charAt(0);
   @media (max-width: 900px) {
     .pf-head { padding: 12px var(--pad-x); display: grid; grid-template-columns: auto 1fr; gap: 0 14px; align-items: center; }
     .pf-photo { width: 52px; max-height: none; grid-row: 1 / span 2; }
-    .pf-mono { font-size: 22px; }
+    .pf-mono { font-size: 22px; padding: 0; align-items: center; justify-content: center; letter-spacing: 0; line-height: 1; }
+    .pf-mono::before { display: none; }
     .pf-id { flex-direction: row; align-items: baseline; gap: 8px; flex-wrap: wrap; }
     .pf-name { font-size: 19px; }
     .pf-headline { grid-column: 2; margin: 2px 0 0; font-size: 14px; font-weight: 400; color: var(--sec); line-height: 1.45; }

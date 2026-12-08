@@ -6,6 +6,7 @@ import '../styles/tokens.css';
 import '../styles/base.css';
 import '../styles/prose.css';
 import Icon from '../components/Icon.astro';
+import Logo from '../components/Logo.astro';
 interface Props { title: string; nav?: 'posts' | 'folders' | 'profile' | 'career'; app?: boolean }
 const { title, nav, app = false } = Astro.props;
 const items = [
@@ -24,7 +25,9 @@ const user = Astro.locals.user;
 <meta name="robots" content="noindex">
 <title>{title} — bbang 글 관리</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<Font cssVariable="--font-sans" preload />
+{/* 미리 받는 것은 영문 조각 하나뿐 — 한글 · 일본어는 100개 넘는 조각으로 나뉘어 있어, 화면에 나온 글자의 조각만 그때 받는다 */}
+<Font cssVariable="--font-sans" preload={[{ subset: 'latin', weight: 400 }]} />
+<Font cssVariable="--font-jp" />
 <Font cssVariable="--font-mono" />
 <script is:inline>
   (() => {
@@ -37,7 +40,7 @@ const user = Astro.locals.user;
 <div class:list={["page", { app }]}>
   <div class="top-wrap">
     <header class="mod top">
-      <a href="/studio/" class="logo"><span class="logo-mark" aria-hidden="true">b</span><span class="logo-name">BbangMxn</span><span class="logo-sub">글 관리</span></a>
+      <a href="/studio/" class="logo"><Logo /><span class="logo-name">BbangMxn</span><span class="logo-sub">글 관리</span></a>
       <nav aria-label="관리 메뉴" class="menu">
         {items.map((i) => <a class="key" href={i.href} aria-current={nav === i.key ? 'page' : undefined}>{i.label}</a>)}
       </nav>
@@ -59,7 +62,6 @@ const user = Astro.locals.user;
   .top-wrap { position: sticky; top: 0; z-index: 20; margin: 0 calc(-1 * var(--page)) calc(-1 * var(--gap)); padding: 0 var(--page) var(--gap); background: var(--bg); }
   .top { position: relative; display: flex; align-items: center; gap: 6px; padding: 8px 10px 8px 12px; min-height: var(--header-h); flex-wrap: wrap; }
   .logo { display: inline-flex; align-items: center; gap: 10px; margin-right: auto; white-space: nowrap; color: var(--h); }
-  .logo-mark { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--acc); color: var(--onacc); font-size: 17px; font-weight: 600; line-height: 1; padding-bottom: 2px; }
   .logo-name { font-size: 17px; font-weight: 600; }
   .logo-sub { font-size: 14px; color: var(--mute); padding-left: 10px; border-left: 1px solid var(--rule); line-height: 1.1; }
   .menu { display: flex; gap: var(--gap); flex-wrap: wrap; }
@@ -69,6 +71,9 @@ const user = Astro.locals.user;
   .page.app { height: calc(100dvh - var(--page) * 2); min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
   .studio-app { min-height: 0; }
   @media (max-width: 760px) { .page.app { height: auto; } }
+  /* 집중해서 쓰기: 위 메뉴를 숨기고 작업 공간만 */
+  html.no-top .page.app .top-wrap { display: none; }
+  html.no-top .page.app { grid-template-rows: minmax(0, 1fr); }
 
   /* 입력 */
   .hint { margin: 0; font-size: 14px; color: var(--sec); line-height: 1.6; }
@@ -79,18 +84,20 @@ const user = Astro.locals.user;
   .field > span { font-size: 13px; color: var(--mute); }
   .input, .field input:not([type='checkbox']), .field textarea, .field select {
     width: 100%; min-height: 44px; padding: 10px 14px; font: inherit; font-size: 15px; color: var(--h);
-    background: var(--s1); border: 1px solid var(--rule); border-radius: 12px; resize: vertical;
+    background: var(--s1); border: 1px solid var(--rule); border-radius: var(--r-in); resize: vertical;
   }
   .field textarea.code { font-family: var(--mono); font-size: 14px; line-height: 1.7; min-height: 420px; }
   :is(.input, .field input, .field textarea, .field select):focus { outline: none; border-color: var(--h); }
   .check { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--h); cursor: pointer; }
   .check input { width: 18px; height: 18px; accent-color: var(--acc); }
 
-  /* 언어 탭 */
+  /* 언어 고르기 · 둘 중 하나 고르기 — 글쓰기 화면 · 프로필 · 경력이 같은 모양 */
   .tabs { display: flex; gap: 6px; margin: 0 0 14px; flex-wrap: wrap; align-items: center; }
-  .tabs .key[aria-selected='true'] { background: var(--h); color: var(--bg); border-color: var(--h); }
-  .tabs .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--btn); }
-  .tabs .dot.on { background: var(--acc); }
+  .seg { display: inline-flex; border: 1px solid var(--btn); border-radius: var(--r-pill); padding: 2px; }
+  .seg button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: none; color: var(--sec); font: inherit; font-size: 13px; cursor: pointer; }
+  .seg button:hover { color: var(--h); }
+  .seg button[aria-selected='true'], .seg [role='radio'][aria-checked='true'] { background: var(--h); color: var(--bg); }
+  .seg.small button { min-height: 26px; }
   [data-pane][hidden] { display: none; }
 
   /* 저장 줄 */
@@ -98,8 +105,8 @@ const user = Astro.locals.user;
   .status { margin-right: auto; font-size: 14px; color: var(--sec); }
   .status[data-kind='warn'] { color: var(--h); }
   .status[data-kind='ok'] { color: var(--acc); }
-  .status[data-kind='error'] { color: #E5484D; }
-  .key.danger { border-color: #E5484D; color: #E5484D; }
+  .status[data-kind='error'] { color: var(--danger); }
+  .key.danger { border-color: var(--danger); color: var(--danger); }
   .key:disabled { opacity: .5; cursor: wait; }
 
   /* 목록 표 */

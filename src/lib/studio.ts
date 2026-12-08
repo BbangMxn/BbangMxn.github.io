@@ -9,6 +9,8 @@ export class Bad extends Error { status = 400; }
 
 const str = (v: unknown, max = 300) => { const s = String(v ?? '').trim(); if (s.length > max) throw new Bad(`글자가 너무 깁니다 (${max}자까지)`); return s; };
 const opt = (v: unknown, max = 300) => str(v, max) || null;
+/** 본문: 앞뒤 공백도 글의 일부 (들여쓴 코드 등) → 자르지 않음 */
+const raw = (v: unknown, max: number) => { const s = String(v ?? ''); if (s.length > max) throw new Bad(`글자가 너무 깁니다 (${max}자까지)`); return s; };
 const list = (v: unknown, max = 40) => [...new Set((Array.isArray(v) ? v : String(v ?? '').split(',')).map((x) => String(x).trim()).filter(Boolean))].slice(0, max);
 const ym = (v: unknown) => { const s = str(v, 10); if (!s) return null; if (!/^\d{4}-\d{2}$/.test(s)) throw new Bad('년-월은 2025-04 형식'); return s; };
 const slugOf = (v: unknown, fallback: string) => { const s = slugify(str(v, 120) || fallback); if (!s) throw new Bad('주소(slug)가 비었습니다'); return s; };
@@ -85,12 +87,14 @@ export type DraftData = {
 };
 
 export async function getPost(id: number) {
-  const p = await env.DB.prepare('SELECT * FROM posts WHERE id = ?1').bind(id).first<any>();
-  if (!p) return null;
-  const [texts, draft] = await env.DB.batch<any>([
+  // 글 · 본문 · 임시본을 한 번에 (D1 왕복 1번)
+  const [post, texts, draft] = await env.DB.batch<any>([
+    env.DB.prepare('SELECT p.*, f.slug AS folder_slug FROM posts p LEFT JOIN folders f ON f.id = p.folder_id WHERE p.id = ?1').bind(id),
     env.DB.prepare('SELECT lang, title, description, body_md FROM post_texts WHERE post_id = ?1').bind(id),
     env.DB.prepare('SELECT data, updated_at FROM post_drafts WHERE post_id = ?1').bind(id)
   ]);
+  const p = post.results[0];
+  if (!p) return null;
   const published = {
     folderId: p.folder_id as number, slug: p.slug as string, date: p.date as string, draft: !!p.draft, tags: JSON.parse(p.tags) as string[],
     texts: Object.fromEntries(texts.results.map((r: any) => [r.lang, { title: r.title, description: r.description ?? '', body: r.body_md }])) as DraftData['texts']
@@ -102,7 +106,7 @@ export async function getPost(id: number) {
     ...(d ? (JSON.parse(d.data) as DraftData) : published),
     pending: !!d, savedAt: (d?.updated_at ?? p.updated_at) as string,
     everPublished: texts.results.length > 0, publicNow: texts.results.length > 0 && !p.draft,
-    folderSlug: (await env.DB.prepare('SELECT slug FROM folders WHERE id = ?1').bind(p.folder_id).first<{ slug: string }>())?.slug ?? '',
+    folderSlug: (p.folder_slug ?? '') as string,
     publishedSlug: p.slug as string,
     backlinks: await backlinks(id, [p.name, ...texts.results.map((r: any) => r.title)])
   };
@@ -133,15 +137,16 @@ export async function createPost(input: { folderId: number; date?: string }) {
 
 /** 자동 저장: 임시본 한 줄만 고침 (HTML 변환 없음 → 가볍고, D1 쓰기 1줄) */
 export async function saveDraft(id: number, input: DraftData) {
-  const exists = await env.DB.prepare('SELECT 1 FROM posts WHERE id = ?1').bind(id).first();
-  if (!exists) throw new Bad('없는 글입니다');
   const data: DraftData = {
     folderId: Number(input.folderId), date: str(input.date, 10), slug: str(input.slug, 120), tags: list(input.tags), draft: !!input.draft,
-    texts: Object.fromEntries(LANGS.map((l) => [l, { title: str(input.texts?.[l]?.title, 200), description: str(input.texts?.[l]?.description, 400), body: str(input.texts?.[l]?.body, 200000) }]))
+    texts: Object.fromEntries(LANGS.map((l) => [l, { title: str(input.texts?.[l]?.title, 200), description: str(input.texts?.[l]?.description, 400), body: raw(input.texts?.[l]?.body, 200000) }]))
   };
-  const row = await env.DB.prepare(`INSERT INTO post_drafts (post_id, data, updated_at) VALUES (?1, ?2, datetime('now'))
+  // 글이 있는지 확인과 저장을 한 문장으로 (쓰는 동안 1.2초마다 불리므로 왕복 1번)
+  const row = await env.DB.prepare(`INSERT INTO post_drafts (post_id, data, updated_at)
+    SELECT ?1, ?2, datetime('now') WHERE EXISTS (SELECT 1 FROM posts WHERE id = ?1)
     ON CONFLICT (post_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at RETURNING updated_at`).bind(id, json(data)).first<{ updated_at: string }>();
-  return { savedAt: row!.updated_at };
+  if (!row) throw new Bad('없는 글입니다');
+  return { savedAt: row.updated_at };
 }
 
 /** 임시본 버리기 → 반영된 글로 되돌림 */
@@ -204,12 +209,16 @@ export async function saveFolder(id: number | null, input: FolderInput) {
 }
 
 export async function getFolder(id: number) {
-  const f = await env.DB.prepare('SELECT * FROM folders WHERE id = ?1').bind(id).first<any>();
+  const [folder, texts] = await env.DB.batch<any>([
+    env.DB.prepare('SELECT * FROM folders WHERE id = ?1').bind(id),
+    env.DB.prepare('SELECT * FROM folder_texts WHERE folder_id = ?1').bind(id)
+  ]);
+  const f = folder.results[0];
   if (!f) return null;
-  const { results } = await env.DB.prepare('SELECT * FROM folder_texts WHERE folder_id = ?1').bind(id).all<any>();
+  const results = texts.results;
   return {
     id: f.id, slug: f.slug, kind: f.kind, cover: f.cover, langs: JSON.parse(f.langs) as string[], period: f.period ?? '', state: f.state ?? '', link: f.link ?? '', featured: f.featured ?? '',
-    texts: Object.fromEntries(results.map((r) => [r.lang, { title: r.title, line: r.line ?? '', role: r.role ?? '', result: r.result ?? '', intro: r.intro_md }])) as FolderInput['texts']
+    texts: Object.fromEntries(results.map((r: any) => [r.lang, { title: r.title, line: r.line ?? '', role: r.role ?? '', result: r.result ?? '', intro: r.intro_md }])) as FolderInput['texts']
   };
 }
 

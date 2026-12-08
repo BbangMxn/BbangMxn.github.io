@@ -27,9 +27,11 @@ const safe = (v: unknown) => JSON.stringify(v).replace(/</g, String.fromCharCode
 
     <section class="mod pad">
       <SectionHead no="02" title="소개" meta="언어별" />
-      <div class="tabs" role="tablist" aria-label="언어">
-        <button type="button" class="key small" data-tab="ko" role="tab"><span class="dot"></span>한국어</button>
-        <button type="button" class="key small" data-tab="ja" role="tab"><span class="dot"></span>日本語</button>
+      <div class="tabs">
+        <div class="seg" role="tablist" aria-label="언어">
+          <button type="button" data-tab="ko" role="tab"><span class="led"></span>한국어</button>
+          <button type="button" data-tab="ja" role="tab" lang="ja"><span class="led"></span>日本語</button>
+        </div>
       </div>
       {(['ko', 'ja'] as const).map((l) => (
         <div data-pane={l} lang={l} class="fields">

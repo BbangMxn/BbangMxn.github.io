@@ -15,6 +15,9 @@
   --dim: #8A8A8A;    /* 흐린 글자 */
   --acc: #F07A4A;    /* 포인트 — 현재 위치 · 프로젝트 · 결과 수치 */
   --onacc: #000000;  /* 주황 바탕 위 글자 */
+  --danger: #E5484D; /* 지우기 · 오류 (기능 색 — 꾸밈에는 쓰지 않음) */
+  --shadow: rgba(0, 0, 0, .5);   /* 떠 있는 것(메뉴 · 도구 · 서랍) 그림자 */
+  --scrim: rgba(0, 0, 0, .45);   /* 서랍 뒤 가림막 */
   color-scheme: dark;
 }
 
@@ -34,13 +37,22 @@
   --dim: #6B6B6B;
   --acc: #C2410C;
   --onacc: #FFFFFF;
+  --danger: #C62828;
+  --shadow: rgba(0, 0, 0, .16);
+  --scrim: rgba(0, 0, 0, .3);
   color-scheme: light;
 }
 
 /* 글자 · 간격 — 화면 폭에 따라 자연스럽게 줄어듦 (360px ~ 1240px) */
 :root {
-  --sans: var(--font-sans), 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
-  --mono: var(--font-mono), ui-monospace, 'Consolas', monospace;
+  /* 글꼴 순서 — 앞 글꼴에 없는 글자만 다음 글꼴로 넘어감. 어느 것을 쓸지는 lang 이 정함 (base.css)
+     한국어: IBM Plex Sans KR → (일본어 글자) IBM Plex Sans JP → 기기 글꼴 */
+  --sans-ko: var(--font-sans), var(--font-jp), 'Apple SD Gothic Neo', 'Malgun Gothic', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
+  /* 일본어: 가나 · 한자를 일본어 글꼴로 먼저 → (한글) IBM Plex Sans KR */
+  --sans-ja: var(--font-jp), var(--font-sans), 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  --sans: var(--sans-ko);
+  /* 코드: 영문 · 숫자는 고정폭, 그 안의 한글 · 일본어는 본문 글꼴 (기기의 낡은 고정폭 글꼴로 떨어지지 않게) */
+  --mono: var(--font-mono), var(--font-sans), var(--font-jp), ui-monospace, 'Consolas', monospace;
 
   --fs-display: clamp(26px, 1.6vw + 18px, 34px);  /* 글 제목 */
   --fs-title: clamp(22px, 1vw + 17px, 26px);       /* 카드 제목 · 최신 글 */
@@ -54,6 +66,8 @@
   --r: 0;
   --r-in: 0;
   --r-pill: 999px;
+  /* 떠 있는 것(메뉴 · 선택 도구 · 자동 완성)은 모두 같은 모양: 모듈 바탕 + 선 + 그림자, 각진 모서리 */
+  --pop-shadow: 0 12px 32px var(--shadow);
   --pad-x: clamp(16px, 2.4vw, 24px);
   --pad-y: clamp(16px, 2vw, 20px);
   --page: clamp(8px, 1.6vw, 16px);

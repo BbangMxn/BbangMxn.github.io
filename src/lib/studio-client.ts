@@ -35,7 +35,7 @@ export function langDots(root: ParentNode = document) {
   const update = () => root.querySelectorAll<HTMLElement>('[data-tab]').forEach((t) => {
     const pane = root.querySelector<HTMLElement>(`[data-pane="${t.dataset.tab}"]`);
     const filled = !!pane && [...pane.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-key="title"], [data-key="name"]')].some((i) => i.value.trim());
-    t.querySelector('.dot')?.classList.toggle('on', filled);
+    t.querySelector('.led')?.classList.toggle('on', filled);
   });
   root.addEventListener('input', update);
   update();
@@ -77,13 +77,4 @@ export function readPane(pane: ParentNode) {
 }
 export function fillPane(pane: ParentNode, o: Record<string, any> = {}) {
   pane.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[data-key]').forEach((i) => { i.value = o[i.dataset.key!] ?? ''; });
-}
-
-/** 글상자 커서 자리에 글자 넣기 */
-export function insertAtCursor(ta: HTMLTextAreaElement, text: string) {
-  const { selectionStart: a, selectionEnd: b, value } = ta;
-  ta.value = value.slice(0, a) + text + value.slice(b);
-  ta.selectionStart = ta.selectionEnd = a + text.length;
-  ta.dispatchEvent(new Event('input', { bubbles: true }));
-  ta.focus();
 }

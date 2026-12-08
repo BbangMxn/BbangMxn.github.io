@@ -11,6 +11,8 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { autocompletion, startCompletion, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import { tags as t } from '@lezer/highlight';
 import { livePreview } from './livepreview';
+import { interactions } from './interact';
+import { wrap, link, prefixChange, type BlockKind } from './commands';
 
 export type LinkTarget = { title: string; folder: string };
 export type EditorOptions = {
@@ -25,6 +27,8 @@ export type EditorOptions = {
   pickImage: () => Promise<File[]>;
   onChange: (doc: string) => void;
   onSave?: () => void;
+  /** [[글 제목]] 을 Ctrl+클릭 · '글 열기'로 열 때 */
+  openWiki?: (title: string) => boolean | void;
 };
 
 // ── 글자 모양 (코드 블록 안 색은 사이트의 shiki 변수와 맞춤)
@@ -44,27 +48,29 @@ const style = HighlightStyle.define([
   { tag: [t.propertyName, t.attributeName], color: 'var(--cm-prop)' }
 ]);
 
-// ── '/' 블록 메뉴
-type Block = { label: string; keys: string; hint: string; icon: string; run: (view: EditorView, from: number, to: number) => void };
+// ── '/' 블록 메뉴 (노션처럼): 줄 어디서나 '/' → 고르면 그 줄을 바꾸거나 블록을 넣음
+//   turn: 지금 줄의 모양을 바꿈 (글자는 그대로)   block: 블록을 넣음 (글자가 있는 줄이면 아래 줄에)   run: 직접 처리
+type Block = { label: string; keys: string; hint: string; icon: string; turn?: Exclude<BlockKind, 'code'>; block?: string; caret?: number; run?: (view: EditorView, from: number, to: number) => void };
 const put = (text: string, caret = text.length) => (view: EditorView, from: number, to: number) => {
   view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + caret }, scrollIntoView: true });
 };
 
 function blocks(opts: EditorOptions): Block[] {
   return [
-    { label: '제목 1', keys: 'h1 heading 제목 큰', hint: '#', icon: 'H1', run: put('# ') },
-    { label: '제목 2', keys: 'h2 heading 제목 중간', hint: '##', icon: 'H2', run: put('## ') },
-    { label: '제목 3', keys: 'h3 heading 제목 작은', hint: '###', icon: 'H3', run: put('### ') },
-    { label: '글머리 목록', keys: 'list bullet ul 목록', hint: '-', icon: '•', run: put('- ') },
-    { label: '번호 목록', keys: 'list number ol 번호', hint: '1.', icon: '1.', run: put('1. ') },
-    { label: '할 일', keys: 'todo task check 체크 할일', hint: '- [ ]', icon: '☐', run: put('- [ ] ') },
-    { label: '인용', keys: 'quote blockquote 인용', hint: '>', icon: '❝', run: put('> ') },
-    { label: '콜아웃 · 메모', keys: 'callout note info 콜아웃 메모', hint: '> [!note]', icon: 'ⓘ', run: put('> [!note] ') },
-    { label: '콜아웃 · 팁', keys: 'callout tip 콜아웃 팁', hint: '> [!tip]', icon: '✓', run: put('> [!tip] ') },
-    { label: '콜아웃 · 주의', keys: 'callout warning 콜아웃 주의 경고', hint: '> [!warning]', icon: '!', run: put('> [!warning] ') },
-    { label: '코드 블록', keys: 'code 코드', hint: '```', icon: '{ }', run: put('```\n\n```', 4) },
-    { label: '표', keys: 'table 표', hint: '|', icon: '▦', run: put('| 항목 | 내용 |\n| --- | --- |\n|  |  |', 2) },
-    { label: '구분선', keys: 'hr divider line 구분', hint: '---', icon: '—', run: put('---\n') },
+    { label: '텍스트', keys: 'text plain paragraph 텍스트 본문 일반', hint: '', icon: 'T', turn: 'text' },
+    { label: '제목 1', keys: 'h1 heading 제목 큰', hint: '#', icon: 'H1', turn: 'h1' },
+    { label: '제목 2', keys: 'h2 heading 제목 중간', hint: '##', icon: 'H2', turn: 'h2' },
+    { label: '제목 3', keys: 'h3 heading 제목 작은', hint: '###', icon: 'H3', turn: 'h3' },
+    { label: '글머리 목록', keys: 'list bullet ul 목록', hint: '-', icon: '•', turn: 'bullet' },
+    { label: '번호 목록', keys: 'list number ol 번호', hint: '1.', icon: '1.', turn: 'number' },
+    { label: '할 일', keys: 'todo task check 체크 할일', hint: '[]', icon: '☐', turn: 'todo' },
+    { label: '인용', keys: 'quote blockquote 인용', hint: '>', icon: '❝', turn: 'quote' },
+    { label: '콜아웃 · 메모', keys: 'callout note info 콜아웃 메모', hint: '> [!note]', icon: 'ⓘ', turn: 'callout' },
+    { label: '콜아웃 · 팁', keys: 'callout tip 콜아웃 팁', hint: '> [!tip]', icon: '✓', block: '> [!tip] ' },
+    { label: '콜아웃 · 주의', keys: 'callout warning 콜아웃 주의 경고', hint: '> [!warning]', icon: '!', block: '> [!warning] ' },
+    { label: '코드 블록', keys: 'code 코드', hint: '```', icon: '{ }', block: '```\n\n```', caret: 4 },
+    { label: '표', keys: 'table 표', hint: 'Tab 으로 칸 이동', icon: '▦', block: '| 항목 | 내용 |\n| --- | --- |\n|  |  |', caret: 2 },
+    { label: '구분선', keys: 'hr divider line 구분', hint: '---', icon: '—', block: '---\n' },
     {
       label: '사진', keys: 'image img photo 사진 이미지', hint: '올리기', icon: '▣',
       run: async (view, from, to) => {
@@ -80,18 +86,40 @@ function blocks(opts: EditorOptions): Block[] {
   ];
 }
 
+/** '/' 메뉴에서 고른 것 적용. from~to: '/검색어' 자리 */
+function applyBlock(b: Block, view: EditorView, from: number, to: number) {
+  if (b.run) return b.run(view, from, to);
+  const { state } = view;
+  const l = state.doc.lineAt(from);
+  const rest = (state.sliceDoc(l.from, from) + state.sliceDoc(to, l.to)).trim();
+  if (b.turn) {
+    // 줄 모양 바꾸기: '/검색어' 를 지우고 줄 앞 기호를 갈아 끼움 (한 번에 되돌릴 수 있게 변경 하나로)
+    const cs = state.changes([prefixChange(state, l.number, b.turn), { from, to }]);
+    view.dispatch({ changes: cs, selection: { anchor: cs.mapPos(from, 1) }, scrollIntoView: true });
+    return;
+  }
+  const text = b.block!;
+  const caret = b.caret ?? text.length;
+  // 빈 줄(기호만 있는 줄 포함)이면 그 자리에, 글자가 있으면 아래 줄에 넣음
+  const bare = !rest || /^(?:[-*+]|\d+[.)]|>)$/.test(rest);
+  if (bare) { put(text, caret)(view, from, to); return; }
+  const cs = state.changes([{ from, to }, { from: l.to, insert: '\n' + text }]);
+  view.dispatch({ changes: cs, selection: { anchor: cs.mapPos(l.to, -1) + 1 + caret }, scrollIntoView: true });
+}
+
 function slashSource(opts: EditorOptions) {
   const all = blocks(opts);
   return (ctx: CompletionContext): CompletionResult | null => {
     const l = ctx.state.doc.lineAt(ctx.pos);
     const before = ctx.state.sliceDoc(l.from, ctx.pos);
-    const m = /^(\s*(?:[-*+] |\d+\. |> )?)\/([^\s/]*)$/.exec(before);
+    // 줄 맨 앞(목록 · 인용 기호 뒤 포함)이나 띄어쓰기 다음의 '/'
+    const m = /(?:^|\s)\/([^\s/]*)$/.exec(before);
     if (!m) return null;
-    const q = m[2].toLowerCase();
-    const from = l.from + m[1].length;
+    const q = m[1].toLowerCase();
+    const from = ctx.pos - m[1].length - 1;
     const options: Completion[] = all
       .filter((b) => !q || b.label.toLowerCase().includes(q) || b.keys.includes(q))
-      .map((b, i) => ({ label: b.label, detail: b.hint, type: 'block', boost: 50 - i, info: undefined, apply: (view, _c, _f, to) => b.run(view, from, to), _icon: b.icon } as Completion));
+      .map((b, i) => ({ label: b.label, detail: b.hint, type: 'block', boost: 50 - i, info: undefined, apply: (view, _c, _f, to) => applyBlock(b, view, from, to), _icon: b.icon } as Completion));
     if (!options.length) return null;
     return { from, options, filter: false };
   };
@@ -113,28 +141,6 @@ function linkSource(opts: EditorOptions) {
     }));
     return { from, options, validFor: /^[^\]\n|#]*$/ };
   };
-}
-
-// ── 글자 감싸기 (Ctrl+B 등): 이미 감싸져 있으면 벗김
-function wrap(left: string, right = left) {
-  return (view: EditorView) => {
-    const { state } = view;
-    view.dispatch(state.changeByRange((r) => {
-      const outer = state.sliceDoc(r.from - left.length, r.to + right.length);
-      if (outer.startsWith(left) && outer.endsWith(right) && r.from >= left.length) {
-        return { changes: [{ from: r.from - left.length, to: r.from }, { from: r.to, to: r.to + right.length }], range: { anchor: r.from - left.length, head: r.to - left.length } as any };
-      }
-      return { changes: [{ from: r.from, insert: left }, { from: r.to, insert: right }], range: { anchor: r.from + left.length, head: r.to + left.length } as any };
-    }));
-    return true;
-  };
-}
-function link(view: EditorView) {
-  const r = view.state.selection.main;
-  const text = view.state.sliceDoc(r.from, r.to);
-  const insert = `[${text}](https://)`;
-  view.dispatch({ changes: { from: r.from, to: r.to, insert }, selection: text ? { anchor: r.from + text.length + 3, head: r.from + insert.length - 1 } : { anchor: r.from + 1 } });
-  return true;
 }
 
 async function insertUpload(view: EditorView, opts: EditorOptions, file: File) {
@@ -161,9 +167,9 @@ const theme = EditorView.theme({
   '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--acc)', borderLeftWidth: '2px' },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection': { backgroundColor: 'color-mix(in srgb, var(--acc) 28%, transparent) !important' },
   '.cm-placeholder': { color: 'var(--dim)' },
-  '.cm-tooltip': { border: '1px solid var(--rule)', backgroundColor: 'var(--mod)', color: 'var(--h)', boxShadow: '0 12px 32px var(--shadow, rgba(0,0,0,.4))' },
+  '.cm-tooltip': { border: '1px solid var(--rule)', backgroundColor: 'var(--mod)', color: 'var(--h)', boxShadow: 'var(--pop-shadow)' },
   '.cm-tooltip-autocomplete > ul': { fontFamily: 'var(--sans)', maxHeight: '320px', minWidth: '260px', padding: '6px' },
-  '.cm-tooltip-autocomplete > ul > li': { padding: '7px 10px !important', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px' },
+  '.cm-tooltip-autocomplete > ul > li': { padding: '7px 10px !important', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px' },
   '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--s2)', color: 'var(--h)' },
   '.cm-completionDetail': { marginLeft: 'auto', paddingLeft: '16px', fontStyle: 'normal', fontFamily: 'var(--mono)', fontSize: '12px', color: 'var(--mute)' },
   '.cm-completionIcon': { display: 'none' },
@@ -181,6 +187,7 @@ export function createEditor(opts: EditorOptions) {
     markdown({ base: markdownLanguage, codeLanguages: languages }),
     syntaxHighlighting(style),
     livePreview({ mediaUrl: opts.mediaUrl }),
+    interactions({ openWiki: opts.openWiki }),
     autocompletion({
       override: [slashSource(opts), linkSource(opts)],
       icons: false,
@@ -194,6 +201,8 @@ export function createEditor(opts: EditorOptions) {
       { key: 'Mod-Shift-x', run: wrap('~~') },
       { key: 'Mod-k', run: link },
       { key: 'Mod-s', run: () => { opts.onSave?.(); return true; }, preventDefault: true },
+      // Ctrl+Enter 는 '반영' 단축키 — 기본 동작(빈 줄 넣기)이 본문을 바꾸지 않게 막음
+      { key: 'Mod-Enter', run: () => true, preventDefault: true },
       ...historyKeymap,
       ...defaultKeymap,
       indentWithTab

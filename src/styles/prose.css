@@ -1,6 +1,8 @@
 /* 글 본문 — 디자인 패턴 02 글자 · 04 강조 블록 */
 .prose { font-size: var(--fs-body); line-height: 1.85; color: var(--body); }
 .prose > :first-child { margin-top: 0; }
+.prose p, .prose li { text-wrap: pretty; }   /* 마지막 줄에 한 낱말만 남지 않게 */
+.prose li + li { margin-top: 4px; }
 .prose p, .prose ul, .prose ol, .prose pre, .prose blockquote, .prose table, .prose img { margin: 0 0 18px; }
 .prose h2 { margin: 36px 0 10px; font-size: clamp(20px, .6vw + 17px, 22px); }
 .prose h3 { margin: 28px 0 8px; font-size: 18px; }
@@ -8,6 +10,7 @@
 .prose a:hover { color: var(--acc); }
 .prose a.wikilink { border-bottom-style: dashed; }
 .prose em.wikilink-missing { color: var(--dim); font-style: normal; border-bottom: 1px dotted var(--dim); }
+.prose mark { background: color-mix(in srgb, var(--acc) 30%, transparent); color: var(--h); padding: 0 2px; }
 .prose code { font-family: var(--mono); font-size: .88em; background: var(--s1); padding: 1px 6px; }
 .prose pre { border: 1px solid var(--rule); padding: 14px 16px; overflow: auto; font-size: 13px; line-height: 1.7; }
 .prose pre code { background: none; padding: 0; font-size: inherit; }

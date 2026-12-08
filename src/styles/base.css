@@ -5,15 +5,24 @@ body {
   margin: 0; padding: var(--page);
   background: var(--bg); color: var(--body);
   font-family: var(--sans); font-size: 16px; line-height: 1.7; letter-spacing: .01em;
-  word-break: keep-all; overflow-wrap: anywhere;
+  overflow-wrap: anywhere;   /* 줄바꿈 단위(word-break)는 아래 언어별 규칙이 정함 — html 에 늘 lang 이 있음 */
   -webkit-font-smoothing: antialiased;
 }
+/* 언어별 글자 규칙 — lang 이 붙은 곳마다 (페이지 전체 · 다른 언어로 쓴 제목과 본문 · 편집기)
+   한국어: 낱말 단위로 줄바꿈 / 일본어: 글자 단위로 줄바꿈하되 구두점 · 작은 가나가 줄 머리에 오지 않게 */
+[lang='ko'] { --sans: var(--sans-ko); font-family: var(--sans); word-break: keep-all; line-break: auto; }
+[lang='ja'] { --sans: var(--sans-ja); font-family: var(--sans); word-break: normal; line-break: strict; }
+/* 마감 — 스크롤바 · 글자 고르기 색을 화면 색에 맞춤 */
+* { scrollbar-width: thin; scrollbar-color: var(--btn) transparent; }
+::selection { background: color-mix(in srgb, var(--acc) 36%, transparent); color: var(--h); }
 a { color: var(--h); text-decoration: none; }
 a:hover { color: var(--acc); }
 button { font-family: inherit; cursor: pointer; }
 :where(a, button, input, summary):focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 img { max-width: 100%; height: auto; display: block; }
-h1, h2, h3 { color: var(--h); font-weight: 600; }
+/* 제목: 줄 길이를 고르게 나누고(마지막 줄에 한 낱말만 남지 않게), 큰 글자는 자간을 살짝 좁힘 */
+h1, h2, h3 { color: var(--h); font-weight: 600; text-wrap: balance; letter-spacing: -.01em; }
+h1 { letter-spacing: -.02em; }
 
 .m { font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums; }
 .mod { background: var(--mod); min-width: 0; border-radius: var(--r); }
@@ -29,6 +38,7 @@ h1, h2, h3 { color: var(--h); font-weight: 600; }
   transition: background-color .15s, border-color .15s, color .15s;
 }
 .key:hover { border-color: var(--h); background: var(--s1); color: var(--h); }
+.key:active { transform: translateY(1px); }   /* 눌리는 느낌 */
 .key[aria-current='page']:hover { background: var(--h); }
 .key[aria-current='page'] { background: var(--h); color: var(--bg); border-color: var(--h); }
 .key.primary { background: var(--acc); border-color: var(--acc); color: var(--onacc); }
@@ -61,6 +71,20 @@ h1, h2, h3 { color: var(--h); font-weight: 600; }
 
 /* 이미지 자리 */
 .ph { background: var(--s2); display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: var(--r-in); }
+/* 이미지가 없는 자리(만든 표지 · 사진 없는 프로필): 장비 패널의 타공판처럼 점을 깔고, 글자가 있는 왼쪽으로 갈수록 옅어짐 */
+.dots { position: relative; isolation: isolate; }
+.dots::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: radial-gradient(circle, var(--btn) 1px, transparent 1.6px);
+  background-size: 14px 14px; background-position: right 7px bottom 7px;
+  opacity: .5;
+  -webkit-mask-image: linear-gradient(to left, #000, transparent 72%);
+  mask-image: linear-gradient(to left, #000, transparent 72%);
+}
+
+/* 떠오르는 것(메뉴 · 선택 도구 · 자동 완성): 누른 자리에서 살짝 올라오며 나타남 */
+@keyframes pop-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .key:active { transform: none; } }
 
 /* 안쪽 카드: 모서리를 한 단계 작게, 안의 이미지는 카드 모서리를 따름 */
 .inner { background: var(--s1); border-radius: var(--r-in); overflow: hidden; }

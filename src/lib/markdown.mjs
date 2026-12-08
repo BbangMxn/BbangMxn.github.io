@@ -47,16 +47,32 @@ export async function renderMarkdown(md, opt = {}) {
   const used = new Map();
   const media = opt.media ?? ((name) => `/media/${encodeURIComponent(name)}`);
 
-  // 옵시디언 문법을 먼저 일반 마크다운/HTML로
-  let src = String(md ?? '').replace(/\r\n/g, '\n');
-  src = src.replace(/!\[\[([^\]|]+?)(?:\|([^\]]*))?\]\]/g, (_, name, alt) => `![${alt ?? ''}](${media(name.trim())})`);
-  src = src.replace(/(?<!!)\[\[([^\]|#]+?)?(?:#([^\]|]+?))?(?:\|([^\]]+?))?\]\]/g, (_, target = '', hash = '', alias) => {
-    const label = alias ?? (target || hash);
-    return `<a class="wikilink" href="#wl:${encodeURIComponent(target.trim())}${hash ? ':' + encodeURIComponent(slugify(hash)) : ''}">${esc(label.trim())}</a>`;
+  const src = String(md ?? '').replace(/\r\n/g, '\n');
+
+  // 옵시디언 문법: ![[사진]] · [[글 링크]] · ==형광펜== · %%주석%%
+  // marked 확장으로 처리 → 코드 블록 · 인라인 코드 안의 글자는 건드리지 않음
+  const inline = (name, start, re, render) => ({
+    name, level: 'inline',
+    start: (s) => { const i = s.indexOf(start); return i < 0 ? undefined : i; },
+    tokenizer(s) { const m = re.exec(s); if (m) return { type: name, raw: m[0], m: [...m], tokens: name === 'highlight' ? this.lexer.inlineTokens(m[1]) : [] }; },
+    renderer: render
   });
+  const extensions = [
+    inline('embed', '![[', /^!\[\[([^\]|\n]+?)(?:\|([^\]\n]*))?\]\]/, (t) => `<img src="${esc(media(t.m[1].trim()))}" alt="${esc(t.m[2] ?? '')}" loading="lazy" decoding="async">`),
+    inline('wikilink', '[[', /^\[\[([^\]|#\n]+?)?(?:#([^\]|\n]+?))?(?:\|([^\]\n]+?))?\]\]/, (t) => {
+      const [, target = '', hash = '', alias] = t.m;
+      const label = alias ?? (target || hash);
+      return `<a class="wikilink" href="#wl:${encodeURIComponent(target.trim())}${hash ? ':' + encodeURIComponent(slugify(hash)) : ''}">${esc(label.trim())}</a>`;
+    }),
+    inline('highlight', '==', /^==(?=\S)([^\n]*?\S)==(?!=)/, function (t) { return `<mark>${this.parser.parseInline(t.tokens)}</mark>`; }),
+    inline('comment', '%%', /^%%[\s\S]*?%%/, () => '')
+  ];
 
   const marked = new Marked({
     gfm: true,
+    // 옵시디언 · 편집기처럼 줄을 바꾸면 사이트에서도 줄이 바뀜
+    breaks: true,
+    extensions,
     renderer: {
       heading({ tokens, depth }) {
         const text = this.parser.parseInline(tokens);
@@ -79,7 +95,7 @@ export async function renderMarkdown(md, opt = {}) {
       blockquote({ tokens }) {
         // > [!type] 제목  → 콜아웃
         const first = tokens[0];
-        const m = first?.type === 'paragraph' && /^\[!(\w+)\][+-]?\s*([^\n]*)\n?/.exec(first.raw);
+        const m = first?.type === 'paragraph' && /^\[!(\w+)\][+-]?[ \t]*([^\n]*)\n?/.exec(first.raw);
         if (m) {
           const type = m[1].toLowerCase();
           const rest = first.raw.slice(m[0].length);

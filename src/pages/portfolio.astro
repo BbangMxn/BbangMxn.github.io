@@ -3,8 +3,9 @@
 import Shell from '../layouts/Shell.astro';
 import SectionHead from '../components/SectionHead.astro';
 import Cover from '../components/Cover.astro';
-import { t } from '../lib/i18n';
+import { t, langOf } from '../lib/i18n';
 const d = t(Astro.locals.lang);
+const L = (s: unknown) => langOf(s, Astro.locals.lang);
 const v = await Astro.locals.vault();
 const cases = v.projects()
   .filter((f) => f.data.featured != null)
@@ -21,14 +22,14 @@ const items = v.career;
         <a class="hov case inner" href={f.url}>
           <Cover folder={f} class="case-cover" />
           <span class="case-body">
-            <span class="m">{[f.data.role, f.data.state, f.data.period].filter(Boolean).join(' · ')}</span>
-            <span class="tt" style="font-size: var(--fs-section); font-weight: 600; color: var(--h)">{f.title}</span>
-            {f.data.line && <span style="font-size: 14px; color: var(--sec); line-height: 1.6">{f.data.line}</span>}
+            <span class="m" lang={L([f.data.role, f.data.state].join(''))}>{[f.data.role, f.data.state, f.data.period].filter(Boolean).join(' · ')}</span>
+            <span class="tt" style="font-size: var(--fs-section); font-weight: 600; color: var(--h)" lang={L(f.title)}>{f.title}</span>
+            {f.data.line && <span style="font-size: 14px; color: var(--sec); line-height: 1.6" lang={L(f.data.line)}>{f.data.line}</span>}
             <span class="m" style="margin-top: auto">{f.data.langs.join(' · ')}</span>
           </span>
           <span class="case-result">
             <span class="m">{d.result}</span>
-            <span style="font-size: 17px; font-weight: 600; color: var(--acc); line-height: 1.4">{f.data.result ?? '—'}</span>
+            <span style="font-size: 17px; font-weight: 600; color: var(--acc); line-height: 1.4" lang={L(f.data.result)}>{f.data.result ?? '—'}</span>
             <span class="m">{d.devlog(n)}</span>
           </span>
         </a>
@@ -46,7 +47,7 @@ const items = v.career;
               <span class="m" style="display: flex; gap: 8px; align-items: center"><span class={k.now ? 'led on' : 'led'} aria-hidden="true"></span>{k.range}</span>
               {k.length && <span class="career-len" data-len-from={k.from} data-len-to={k.to}>{k.length}</span>}
             </span>
-            <span><span style="display: block; color: var(--h); font-weight: 500">{k.title}</span>{k.desc && <span style="font-size: 14px; color: var(--mute)">{k.desc}</span>}</span>
+            <span><span style="display: block; color: var(--h); font-weight: 500" lang={L(k.title)}>{k.title}</span>{k.desc && <span style="font-size: 14px; color: var(--mute)" lang={L(k.desc)}>{k.desc}</span>}</span>
           </li>
         ))}
       </ol>

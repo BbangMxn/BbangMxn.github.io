@@ -7,6 +7,7 @@ import '../styles/base.css';
 import '../styles/prose.css';
 import Profile from '../components/Profile.astro';
 import Icon from '../components/Icon.astro';
+import Logo from '../components/Logo.astro';
 import { t, path, splitLang, other, LANG_NAME, LANGS } from '../lib/i18n';
 
 interface Props {
@@ -52,7 +53,9 @@ const owner = profile.name ?? 'bbang';
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="alternate" type="application/rss+xml" title="bbang" href={path('/rss.xml', lang)}>
 <link rel="sitemap" href="/sitemap.xml">
-<Font cssVariable="--font-sans" preload />
+{/* 미리 받는 것은 영문 조각 하나뿐 — 한글 · 일본어는 100개 넘는 조각으로 나뉘어 있어, 화면에 나온 글자의 조각만 그때 받는다 */}
+<Font cssVariable="--font-sans" preload={[{ subset: 'latin', weight: 400 }]} />
+<Font cssVariable="--font-jp" />
 <Font cssVariable="--font-mono" />
 <script is:inline>
   // 처음엔 기기 설정, 고르면 저장 — 그리기 전에 적용해 깜빡임 방지
@@ -67,7 +70,7 @@ const owner = profile.name ?? 'bbang';
 <div class="page">
   <div class="top-wrap">
   <header class="mod top">
-    <a href={path('/', lang)} class="logo" aria-label={`BbangMxn ${d.home}`}><span class="logo-mark" aria-hidden="true">b</span><span class="logo-name">BbangMxn</span></a>
+    <a href={path('/', lang)} class="logo" aria-label={`BbangMxn ${d.home}`}><Logo /><span class="logo-name">BbangMxn</span></a>
     <nav aria-label={d.menu} class="menu">
       {items.map((i) => <a class="key" href={i.href} aria-current={nav === i.key ? 'page' : undefined}>{i.label}</a>)}
     </nav>
@@ -159,14 +162,6 @@ const owner = profile.name ?? 'bbang';
   }
   .logo { display: inline-flex; align-items: center; gap: 10px; margin-right: auto; white-space: nowrap; color: var(--h); }
   .logo:hover { color: var(--h); }
-  .logo-mark {
-    width: 32px; height: 32px; border-radius: 50%; flex: none;
-    display: grid; place-items: center;
-    background: var(--acc); color: var(--onacc);
-    font-size: 17px; font-weight: 600; line-height: 1; padding-bottom: 2px;
-    transition: transform .2s;
-  }
-  .logo:hover .logo-mark { transform: rotate(-12deg); }
   .logo-name { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
   .menu { display: flex; gap: var(--gap); }
   .icon-key { padding: 0 12px; }
@@ -189,7 +184,7 @@ const owner = profile.name ?? 'bbang';
   .foot-nav a { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); min-height: 28px; }
   .foot-nav a:hover { color: var(--acc); }
 
-  .to-top { position: fixed; right: 16px; bottom: 16px; z-index: 15; width: 46px; height: 46px; padding: 0; background: var(--mod); box-shadow: 0 4px 16px rgb(0 0 0 / .18); }
+  .to-top { position: fixed; right: 16px; bottom: 16px; z-index: 15; width: 46px; height: 46px; padding: 0; background: var(--mod); box-shadow: 0 4px 16px var(--shadow); }
   .to-top .up { transform: rotate(90deg); }
   .to-top[hidden] { display: none; }
 

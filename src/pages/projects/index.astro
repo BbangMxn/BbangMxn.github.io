@@ -4,8 +4,9 @@ import Shell from '../../layouts/Shell.astro';
 import SectionHead from '../../components/SectionHead.astro';
 import Cover from '../../components/Cover.astro';
 import { fmtDate } from '../../lib/vault';
-import { t } from '../../lib/i18n';
+import { t, langOf } from '../../lib/i18n';
 const d = t(Astro.locals.lang);
+const L = (s: unknown) => langOf(s, Astro.locals.lang);
 const v = await Astro.locals.vault();
 const list = v.projects().map((f) => ({ f, posts: v.postsIn(f) }));
 ---
@@ -21,9 +22,9 @@ const list = v.projects().map((f) => ({ f, posts: v.postsIn(f) }));
             <span class="card-body">
               <span style="display: flex; align-items: center; gap: 8px">
                 <span class="ico project" aria-hidden="true"></span>
-                <span class="tt" style="font-weight: 600; font-size: 17px; color: var(--h)">{f.title}</span>
+                <span class="tt" style="font-weight: 600; font-size: 17px; color: var(--h)" lang={L(f.title)}>{f.title}</span>
               </span>
-              {f.data.line && <span style="font-size: 14px; color: var(--sec); line-height: 1.6">{f.data.line}</span>}
+              {f.data.line && <span style="font-size: 14px; color: var(--sec); line-height: 1.6" lang={L(f.data.line)}>{f.data.line}</span>}
               <span class="m" style="border-top: 1px solid var(--rule); padding-top: 8px; margin-top: auto">{[f.data.state, d.postsN(posts.length), last ? d.recent(fmtDate(last.date)) : ''].filter(Boolean).join(' · ')}</span>
             </span>
           </a>

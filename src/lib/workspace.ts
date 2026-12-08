@@ -3,6 +3,7 @@ import { api, uploadFile } from './studio-client';
 import { createEditor, type Editor } from './editor';
 import type { EditorState } from '@codemirror/state';
 import { startCompletion } from '@codemirror/autocomplete';
+import { blockAt, moveBlock, duplicateBlock, deleteBlock, turnInto, BLOCK_NAME, type Block, type BlockKind } from './editor/commands';
 
 type Lang = 'ko' | 'ja';
 type Text = { title: string; description: string; body: string };
@@ -40,15 +41,15 @@ export function startWorkspace(init: Init) {
   function blank(): Text { return { title: '', description: '', body: '' }; }
   const folderOf = (id: number) => folders.find((f) => f.id === id);
 
-  // ── 편집기
-  const editor: Editor = createEditor({
-    parent: $('cm'),
-    placeholder: "여기에 쓰세요 · '/' 로 블록 넣기 · '[[' 로 다른 글 연결",
-    mediaUrl: (name) => `/media/posts/${folderOf(post?.folderId ?? 0)?.slug ?? 'files'}/${encodeURIComponent(name)}`,
-    linkTargets: () => rows.filter((r) => r.id !== post?.id && rowTitle(r)).map((r) => ({ title: rowTitle(r), folder: folderName(folderOf(r.folder_id)) })),
+  // ── 편집기: 글 본문과 폴더 소개 글이 같은 편집기를 씀 (다른 점만 넘김)
+  const makeEditor = (o: { parent: HTMLElement; placeholder: string; mediaSlug: () => string; uploadTo: () => string; skipSelf: boolean; onChange: (doc: string) => void; onSave: () => void }): Editor => createEditor({
+    parent: o.parent,
+    placeholder: o.placeholder,
+    mediaUrl: (name) => `/media/posts/${o.mediaSlug()}/${encodeURIComponent(name)}`,
+    linkTargets: () => rows.filter((r) => rowTitle(r) && !(o.skipSelf && r.id === post?.id)).map((r) => ({ title: rowTitle(r), folder: folderName(folderOf(r.folder_id)) })),
     upload: async (file) => {
       setState('사진 올리는 중…');
-      const r = await uploadFile(file, `posts/${folderOf(post!.folderId)?.slug ?? 'files'}`).catch((e) => { setState(`사진 못 올림: ${e.message}`, 'error'); throw e; });
+      const r = await uploadFile(file, o.uploadTo()).catch((e) => { setState(`사진 못 올림: ${e.message}`, 'error'); throw e; });
       return `![${file.name.replace(/\.[^.]+$/, '')}](${r.url})`;
     },
     pickImage: () => new Promise((res) => {
@@ -56,9 +57,27 @@ export function startWorkspace(init: Init) {
       inp.onchange = () => { res([...(inp.files ?? [])]); inp.value = ''; };
       inp.click();
     }),
+    // [[글 제목]] 열기 (Ctrl+클릭 · 링크 위 '글 열기')
+    openWiki: (title) => {
+      const r = rows.find((x) => x.ko === title || x.ja === title);
+      if (r) openPost(r.id); else setState(`아직 없는 글 — ${title}`, 'error');
+      return !!r;
+    },
+    onChange: o.onChange,
+    onSave: o.onSave
+  });
+  const editor = makeEditor({
+    parent: $('cm'),
+    placeholder: "여기에 쓰세요 · '/' 로 블록 넣기 · '[[' 로 다른 글 연결",
+    mediaSlug: () => folderOf(post?.folderId ?? 0)?.slug ?? 'files',
+    uploadTo: () => `posts/${folderOf(post!.folderId)?.slug ?? 'files'}`,
+    skipSelf: true,
     onChange: (doc) => { texts[lang].body = doc; changed(); scheduleToc(); },
     onSave: () => flush()
   });
+
+  /** 다른 글 · 폴더를 열면 맨 위부터 */
+  function toTop() { $('scroll').scrollTop = 0; if (innerWidth <= 760) scrollTo(0, 0); }
 
   // ── 상태 표시
   function setState(text: string, kind = '') { const s = $('state'); s.textContent = text; s.dataset.kind = kind; }
@@ -91,7 +110,7 @@ export function startWorkspace(init: Init) {
   async function flush(): Promise<void> {
     clearTimeout(timer);
     if (saving) { await saving; if (!dirty) return; }
-    if (!post || !dirty) return;
+    if (!post || !dirty) { if (post && !failed) showSaved(); return; }
     dirty = false;
     const p = post;
     saving = (async () => {
@@ -113,10 +132,14 @@ export function startWorkspace(init: Init) {
   // 창을 닫거나 숨길 때 남은 변경 보내기
   const beacon = () => {
     if (!post || !dirty) return;
-    fetch(`/api/studio/posts/${post.id}/draft/`, { method: 'PUT', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload()) });
+    clearTimeout(timer);
+    fetch(`/api/studio/posts/${post.id}/draft/`, { method: 'PUT', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload()) })
+      .catch(() => { dirty = true; changed(); });
     dirty = false;
+    post.pending = true; post.savedAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    showSaved();   // '저장 중…' 에 멈춰 있지 않게
   };
-  addEventListener('pagehide', beacon);
+  addEventListener('pagehide', () => { if (post && view === 'post' && isBlank(post)) discardIfBlank(true); else beacon(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') beacon(); });
 
   // ── 반영 (사이트에 적용)
@@ -142,11 +165,25 @@ export function startWorkspace(init: Init) {
     }
   }
 
+  // ── 빈 새 글 치우기: '＋ 새 글'로 만들고 아무것도 안 쓴 채 떠나면 지움 (탐색기에 '제목 없음'이 쌓이지 않게)
+  const isBlank = (p: Post) => !p.everPublished && !p.tags.length && LANGS.every((l) => !texts[l].title.trim() && !texts[l].body.trim() && !texts[l].description.trim());
+  async function discardIfBlank(keepalive = false) {
+    if (!post || view !== 'post' || !isBlank(post)) return;
+    const id = post.id;
+    clearTimeout(timer); dirty = false;
+    rows = rows.filter((r) => r.id !== id);
+    post = null;
+    if (localStorage.getItem('ws-last') === String(id)) localStorage.removeItem('ws-last');
+    await fetch(`/api/studio/posts/${id}/`, { method: 'DELETE', keepalive }).catch(() => {});
+    renderTree();
+  }
+
   // ── 글 열기
   async function openPost(id: number, push = true) {
+    if (post?.id === id && view === 'post') return;
     await flush();
     if (!(await leaveFolder())) return;
-    if (post?.id === id && view === 'post') return;
+    await discardIfBlank();
     setState('여는 중…');
     try {
       const p = await api<Post>('GET', `/api/studio/posts/${id}/`);
@@ -161,6 +198,7 @@ export function startWorkspace(init: Init) {
     failed = false; dirty = false;
     texts = { ko: { ...blank(), ...p.texts.ko } as Text, ja: { ...blank(), ...p.texts.ja } as Text };
     for (const l of LANGS) states[l] = editor.makeState(texts[l].body);
+    toTop();
     lang = !texts.ko.title && !texts.ko.body && (texts.ja.title || texts.ja.body) ? 'ja' : 'ko';
     setView('post');
     open.add(p.folderId); saveOpen();
@@ -180,7 +218,7 @@ export function startWorkspace(init: Init) {
     t.value = texts[lang].title; t.placeholder = lang === 'ko' ? '제목 없음' : 'タイトルなし'; t.lang = lang;
     fitTitle();
     $<HTMLInputElement>('p-desc').value = texts[lang].description;
-    $('cm').lang = lang;
+    $('cm').lang = lang; $('read').lang = lang;   // 글꼴 순서 · 줄바꿈 규칙이 쓰는 언어를 따라감
     document.querySelectorAll<HTMLButtonElement>('#langs [data-lang]').forEach((b) => {
       b.setAttribute('aria-selected', String(b.dataset.lang === lang));
       b.querySelector('.led')!.classList.toggle('on', !!(texts[b.dataset.lang as Lang].title.trim() || texts[b.dataset.lang as Lang].body.trim()));
@@ -205,8 +243,13 @@ export function startWorkspace(init: Init) {
     texts[lang].title = t.value; fitTitle(); changed(); renderCrumb();
     document.querySelector(`#langs [data-lang="${lang}"] .led`)?.classList.toggle('on', !!t.value.trim());
   });
+  // 한글 입력 중(조합 중) Enter 는 글자 확정용 — 이때 본문으로 넘어가면 마지막 글자가 깨지거나 본문으로 딸려 감
+  const composing = (e: KeyboardEvent) => e.isComposing || e.keyCode === 229;
   $<HTMLTextAreaElement>('title').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || (e.key === 'ArrowDown' && !e.isComposing)) { e.preventDefault(); editor.view.dispatch({ selection: { anchor: 0 } }); editor.focus(); }
+    if (composing(e)) return;
+    const t = e.target as HTMLTextAreaElement;
+    // ↓ 는 제목 끝에서만 (제목이 두 줄로 넘어가면 안에서 움직일 수 있게)
+    if (e.key === 'Enter' || (e.key === 'ArrowDown' && t.selectionStart === t.value.length)) { e.preventDefault(); editor.view.dispatch({ selection: { anchor: 0 } }); editor.focus(); }
   });
   addEventListener('resize', fitTitle);
 
@@ -239,13 +282,18 @@ export function startWorkspace(init: Init) {
       box.insertBefore(chip, input);
     }
   }
+  const addTag = (inp: HTMLInputElement) => {
+    const v = inp.value.trim().replace(/^#/, '').replace(/,/g, '');
+    if (v && post && !post.tags.includes(v)) { post.tags.push(v); renderTags(); changed(); }
+    inp.value = '';
+  };
+  // 입력하다 다른 곳을 눌러도 태그가 사라지지 않게
+  $<HTMLInputElement>('p-tag-in').addEventListener('blur', (e) => addTag(e.target as HTMLInputElement));
   $<HTMLInputElement>('p-tag-in').addEventListener('keydown', (e) => {
     const inp = e.target as HTMLInputElement;
-    if ((e.key === 'Enter' || e.key === ',') && !e.isComposing) {
+    if ((e.key === 'Enter' || e.key === ',') && !composing(e)) {
       e.preventDefault();
-      const v = inp.value.trim().replace(/^#/, '').replace(/,/g, '');
-      if (v && !post!.tags.includes(v)) { post!.tags.push(v); renderTags(); changed(); }
-      inp.value = '';
+      addTag(inp);
     } else if (e.key === 'Backspace' && !inp.value && post!.tags.length) { post!.tags.pop(); renderTags(); changed(); }
   });
   $<HTMLInputElement>('p-date').addEventListener('change', (e) => { post!.date = (e.target as HTMLInputElement).value; changed(); });
@@ -304,7 +352,7 @@ export function startWorkspace(init: Init) {
   });
   $('find').addEventListener('input', renderTree);
   $('find').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { const a = $('tree').querySelector<HTMLAnchorElement>('a[data-id]'); if (a) openPost(Number(a.dataset.id)); }
+    if (e.key === 'Enter' && !composing(e)) { const a = $('tree').querySelector<HTMLAnchorElement>('a[data-id]'); if (a) openPost(Number(a.dataset.id)); }
     if (e.key === 'Escape') { ($('find') as HTMLInputElement).value = ''; renderTree(); editor.focus(); }
   });
 
@@ -313,6 +361,7 @@ export function startWorkspace(init: Init) {
     if (!folderId) { openFolder(null); return; }
     await flush();
     if (!(await leaveFolder())) return;
+    await discardIfBlank();
     try {
       const r = await api<{ id: number; slug: string; folderId: number; date: string }>('POST', '/api/studio/posts/', { folderId });
       rows.unshift({ id: r.id, slug: r.slug, draft: 1, date: r.date, folder_id: r.folderId, ko: null, ja: null, pending: 0 });
@@ -407,57 +456,183 @@ export function startWorkspace(init: Init) {
     await api('DELETE', `/api/studio/posts/${post.id}/`);
     rows = rows.filter((r) => r.id !== post!.id);
     post = null;
-    $('article').hidden = true; $('empty').hidden = false; $('crumb').textContent = ''; setState('');
-    history.pushState({}, '', '/studio/');
+    setView('none'); $('crumb').textContent = ''; setState('');
+    history.replaceState({}, '', '/studio/');
     renderTree();
   });
   $('publish').addEventListener('click', publish);
 
-  // ── 왼쪽 여백 ＋ (마우스 · 터치로 블록 메뉴 열기)
-  const add = $('gutter-add');
+  // ── 줄 왼쪽 손잡이: ＋ 블록 넣기 · ⋮⋮ 끌어서 옮기기 / 누르면 블록 메뉴 (노션처럼)
+  const gutter = $('gutter'), grip = $('gutter-grip'), dropLine = $('drop-line'), blockMenu = $('block-menu');
   const scroll = $('scroll');
+  let gutterPos = 0, dragging = false;
+  let gutterEl: HTMLElement | null = null, gutterTop = -1;
   scroll.addEventListener('mousemove', (e) => {
-    if ((view === 'post' && reading) || view === 'none') { add.hidden = true; return; }
-    const line = (e.target as HTMLElement).closest?.('.cm-line') as HTMLElement | null;
-    if (!line) return;
-    const r = line.getBoundingClientRect(), s = scroll.getBoundingClientRect();
-    add.hidden = false;
-    add.style.top = `${r.top - s.top + scroll.scrollTop + Math.min(r.height, 30) / 2 - 12}px`;
-    add.style.left = `${r.left - s.left - 34}px`;
-    add.dataset.pos = String(cur().view.posAtDOM(line));
+    if (dragging || !blockMenu.hidden) return;
+    if ((view === 'post' && reading) || view === 'none') { gutter.hidden = true; gutterEl = null; return; }
+    const el = (e.target as HTMLElement).closest?.('.cm-line, .cm-lp-tablew') as HTMLElement | null;
+    if (!el || !cur().view.dom.contains(el)) return;
+    const r = el.getBoundingClientRect(), s = scroll.getBoundingClientRect();
+    const top = Math.round(r.top - s.top + scroll.scrollTop);
+    if (el === gutterEl && top === gutterTop && !gutter.hidden) return;   // 같은 줄 · 같은 자리면 다시 재지 않음
+    gutterEl = el; gutterTop = top;
+    // 첫 글자 줄 가운데에 맞춤 (제목처럼 위 여백이 큰 줄도)
+    const cs = getComputedStyle(el);
+    const lh = parseFloat(cs.lineHeight) || 28;
+    const mid = el.classList.contains('cm-line') ? (parseFloat(cs.paddingTop) || 0) + lh / 2 : 22;
+    gutter.hidden = false;
+    gutter.style.top = `${top + mid - 12}px`;
+    gutter.style.left = `${r.left - s.left - 48}px`;
+    gutterPos = cur().view.posAtDOM(el);
   });
-  add.addEventListener('mousedown', (e) => e.preventDefault());
-  add.addEventListener('click', () => {
+  gutter.addEventListener('mousedown', (e) => e.preventDefault());
+  $('gutter-add').addEventListener('click', () => {
     const v = cur().view;
-    const l = v.state.doc.lineAt(Number(add.dataset.pos ?? 0));
-    const insert = l.text.trim() ? '\n/' : '/';
-    const at = l.text.trim() ? l.to : l.from;
-    v.dispatch({ changes: { from: at, to: l.text.trim() ? at : l.to, insert }, selection: { anchor: at + insert.length } });
+    const b = blockAt(v.state, gutterPos);
+    const empty = !v.state.sliceDoc(b.from, b.to).trim();
+    const insert = empty ? '/' : '\n/';
+    const at = empty ? b.from : b.to;
+    v.dispatch({ changes: { from: at, to: b.to, insert }, selection: { anchor: at + insert.length }, scrollIntoView: true });
     v.focus();
     startCompletion(v);
   });
 
-  // ── 좁은 화면: 탐색기 · 오른쪽 칸 서랍
-  const closeDrawers = () => { ws.dataset.ex = 'closed'; ws.dataset.side = 'closed'; $('ex-toggle').setAttribute('aria-expanded', 'false'); };
-  $('ex-toggle').addEventListener('click', () => { const o = ws.dataset.ex !== 'open'; ws.dataset.ex = o ? 'open' : 'closed'; $('ex-toggle').setAttribute('aria-expanded', String(o)); });
-  $('side-open').addEventListener('click', () => { ws.dataset.side = 'open'; });
+  // 끌기: 블록 경계마다 놓을 자리를 선으로 보여 주고, 놓으면 그 앞으로 옮김. 움직이지 않고 떼면 메뉴
+  grip.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const v = cur().view;
+    const b = blockAt(v.state, gutterPos);
+    const x0 = e.clientX, y0 = e.clientY;
+    let target: number | 'end' | null = null;
+    grip.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => {
+      if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+      dragging = true;
+      ws.classList.add('dragging');
+      const s = scroll.getBoundingClientRect();
+      if (ev.clientY < s.top + 48) scroll.scrollTop -= 14; else if (ev.clientY > s.bottom - 48) scroll.scrollTop += 14;
+      const lb = v.lineBlockAtHeight(ev.clientY - v.documentTop);
+      const tb = blockAt(v.state, lb.from);
+      const top = v.lineBlockAt(tb.from).top + v.documentTop, bottom = v.lineBlockAt(tb.to).bottom + v.documentTop;
+      const before = ev.clientY < (top + bottom) / 2;
+      target = before ? tb.from : tb.to >= v.state.doc.length ? 'end' : tb.to + 1;
+      const c = v.contentDOM.getBoundingClientRect();
+      dropLine.hidden = false;
+      dropLine.style.top = `${(before ? top : bottom) - s.top + scroll.scrollTop}px`;
+      dropLine.style.left = `${c.left - s.left}px`;
+      dropLine.style.width = `${c.width}px`;
+    };
+    const up = () => {
+      grip.removeEventListener('pointermove', move);
+      grip.removeEventListener('pointerup', up);
+      grip.removeEventListener('pointercancel', up);
+      ws.classList.remove('dragging');
+      dropLine.hidden = true;
+      const wasDrag = dragging;
+      dragging = false;
+      if (wasDrag) { if (target != null) moveBlock(v, b, target); gutter.hidden = true; }
+      else openBlockMenu(b);
+    };
+    grip.addEventListener('pointermove', move);
+    grip.addEventListener('pointerup', up);
+    grip.addEventListener('pointercancel', up);
+  });
+
+  // 블록 메뉴: 모양 바꾸기 · 복제 · 지우기
+  const TURN: [BlockKind, string][] = [['text', 'T'], ['h1', 'H1'], ['h2', 'H2'], ['h3', 'H3'], ['bullet', '•'], ['number', '1.'], ['todo', '☐'], ['quote', '❝'], ['callout', 'ⓘ'], ['code', '{ }']];
+  let menuBlock: Block | null = null;
+  const closeBlockMenu = () => { blockMenu.hidden = true; menuBlock = null; };
+  function openBlockMenu(b: Block) {
+    menuBlock = b;
+    // 표 · 코드는 모양 바꾸기가 뜻이 없으므로 복제 · 지우기만
+    const canTurn = !/^(Table|FencedCode|CodeBlock|HTMLBlock)$/.test(b.name);
+    blockMenu.innerHTML = (canTurn ? `<span class="sec">바꾸기</span>${TURN.map(([k, ic]) => `<button type="button" role="menuitem" data-turn="${k}"><span class="ic">${ic}</span>${BLOCK_NAME[k]}</button>`).join('')}<hr>` : '')
+      + '<button type="button" role="menuitem" data-act="dup"><span class="ic">⧉</span>복제</button><button type="button" role="menuitem" data-act="del" class="danger"><span class="ic">✕</span>지우기</button>';
+    blockMenu.hidden = false;
+    const g = grip.getBoundingClientRect();
+    blockMenu.style.left = `${Math.max(8, Math.min(innerWidth - blockMenu.offsetWidth - 8, g.left))}px`;
+    blockMenu.style.top = `${Math.max(8, Math.min(innerHeight - blockMenu.offsetHeight - 8, g.bottom + 4))}px`;
+  }
+  blockMenu.addEventListener('mousedown', (e) => e.preventDefault());
+  blockMenu.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('button');
+    const b = menuBlock;
+    if (!btn || !b) return;
+    const v = cur().view;
+    closeBlockMenu();
+    gutter.hidden = true;
+    if (btn.dataset.turn) turnInto(v, btn.dataset.turn as BlockKind, b.from, b.to);
+    else if (btn.dataset.act === 'dup') duplicateBlock(v, b);
+    else deleteBlock(v, b);
+  });
+  document.addEventListener('mousedown', (e) => { if (!blockMenu.hidden && !blockMenu.contains(e.target as Node) && e.target !== grip) closeBlockMenu(); });
+
+  // ── 칸 접기 · 펴기 — 넓은 화면에서는 자리를 비우고(기억함), 좁은 화면에서는 서랍으로 열고 닫음
+  const root = document.documentElement;
+  const exDrawer = matchMedia('(max-width: 760px)'), sideDrawer = matchMedia('(max-width: 1180px)');
+  const exBtn = $('ex-toggle'), sideBtn = $('side-toggle'), focusBtn = $('focus-toggle');
+  const remember = (key: string, hide: boolean) => hide ? localStorage.setItem(key, 'hide') : localStorage.removeItem(key);
+  const syncPanels = () => {
+    exBtn.setAttribute('aria-pressed', String(exDrawer.matches ? ws.dataset.ex === 'open' : !ws.classList.contains('no-ex')));
+    sideBtn.setAttribute('aria-pressed', String(sideDrawer.matches ? ws.dataset.side === 'open' : !ws.classList.contains('no-side')));
+    focusBtn.setAttribute('aria-pressed', String(root.classList.contains('no-top')));
+    gutter.hidden = true;
+  };
+  const closeDrawers = () => { ws.dataset.ex = 'closed'; ws.dataset.side = 'closed'; syncPanels(); };
+  const toggleEx = () => {
+    if (exDrawer.matches) ws.dataset.ex = ws.dataset.ex === 'open' ? 'closed' : 'open';
+    else remember('ws-ex', ws.classList.toggle('no-ex'));
+    syncPanels();
+  };
+  const toggleSide = () => {
+    if (sideDrawer.matches) ws.dataset.side = ws.dataset.side === 'open' ? 'closed' : 'open';
+    else remember('ws-side', ws.classList.toggle('no-side'));
+    syncPanels();
+  };
+  // 집중해서 쓰기: 위 메뉴와 양쪽 칸을 한 번에 숨기고, 다시 누르면 모두 되돌림
+  const toggleFocus = () => {
+    const hide = !root.classList.contains('no-top');
+    root.classList.toggle('no-top', hide); remember('ws-top', hide);
+    ws.classList.toggle('no-ex', hide); remember('ws-ex', hide);
+    ws.classList.toggle('no-side', hide); remember('ws-side', hide);
+    closeDrawers();
+  };
+  exBtn.addEventListener('click', toggleEx);
+  sideBtn.addEventListener('click', toggleSide);
+  focusBtn.addEventListener('click', toggleFocus);
   $('side-close').addEventListener('click', closeDrawers);
   $('scrim').addEventListener('click', closeDrawers);
+  exDrawer.addEventListener('change', closeDrawers);
+  sideDrawer.addEventListener('change', closeDrawers);
+  syncPanels();
 
   // ── 단축키
   addEventListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key === 'Enter') { e.preventDefault(); if (view === 'post') publish(); }
+    if (mod && e.code === 'Backslash' && !e.shiftKey) { e.preventDefault(); e.altKey ? toggleSide() : toggleEx(); }
+    else if (mod && e.key === '.' && !e.shiftKey && !e.altKey) { e.preventDefault(); toggleFocus(); }
+    else if (mod && e.key === 'Enter') { e.preventDefault(); if (view === 'post') publish(); }
     else if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); view === 'folder' ? saveFolder() : flush(); }
     else if (mod && e.key.toLowerCase() === 'e') { e.preventDefault(); if (view === 'post') setMode(!reading); }
     else if (mod && e.key.toLowerCase() === 'k' && !editor.view.hasFocus) { e.preventDefault(); if (innerWidth <= 760) ws.dataset.ex = 'open'; $('find').focus(); }
-    else if (e.key === 'Escape') { closeDrawers(); closeMore(); }
+    else if (e.key === 'Escape') { closeDrawers(); closeMore(); closeBlockMenu(); }
   });
   addEventListener('beforeunload', (e) => { if (saving || fdirty) e.preventDefault(); });
   addEventListener('popstate', () => {
     const m = /\/studio\/post\/(\d+)/.exec(location.pathname);
     const fm = /\/studio\/folders\/(\d+)/.exec(location.pathname);
-    if (m) openPost(Number(m[1]), false); else if (fm) openFolder(Number(fm[1]), false);
+    if (m) openPost(Number(m[1]), false);
+    else if (fm) openFolder(Number(fm[1]), false);
+    else if (/^\/studio\/?$/.test(location.pathname)) {   // 뒤로 가기로 첫 화면
+      (async () => {
+        await flush();
+        if (!(await leaveFolder())) return;
+        await discardIfBlank();
+        post = null; fd = null;
+        setView('none'); $('crumb').textContent = ''; setState(''); renderTree();
+      })();
+    }
   });
 
   // ── 화면 전환: 글 ↔ 폴더 · 프로젝트 정보(#00)
@@ -467,6 +642,7 @@ export function startWorkspace(init: Init) {
     $('article').hidden = v !== 'post';
     $('fdoc').hidden = v !== 'folder';
     for (const id of ['mode', 'publish']) $(id).hidden = v !== 'post';
+    $('langs').hidden = v === 'none';
     document.querySelector<HTMLElement>('.doc-bar .more')!.hidden = v !== 'post';
     $('f-save').hidden = v !== 'folder';
     $('f-delete').hidden = v !== 'folder' || !fd?.id;
@@ -494,21 +670,12 @@ export function startWorkspace(init: Init) {
   function fblank(): FolderText { return { title: '', line: '', role: '', result: '', intro: '' }; }
   function blankFolder(kind: 'project' | 'note'): FolderEdit { return { id: null, slug: '', kind, cover: null, langs: [], period: '', state: '', link: '', featured: '', texts: {} }; }
 
-  const fEditor: Editor = createEditor({
+  const fEditor = makeEditor({
     parent: $('f-cm'),
     placeholder: "이 프로젝트 · 폴더를 소개하는 글 · '/' 로 블록 넣기",
-    mediaUrl: (name) => `/media/posts/${fd?.slug || 'files'}/${encodeURIComponent(name)}`,
-    linkTargets: () => rows.filter((r) => rowTitle(r)).map((r) => ({ title: rowTitle(r), folder: folderName(folderOf(r.folder_id)) })),
-    upload: async (file) => {
-      setState('사진 올리는 중…');
-      const r = await uploadFile(file, `folders/${fd?.slug || 'new'}`).catch((e) => { setState(`사진 못 올림: ${e.message}`, 'error'); throw e; });
-      return `![${file.name.replace(/\.[^.]+$/, '')}](${r.url})`;
-    },
-    pickImage: () => new Promise((res) => {
-      const inp = $<HTMLInputElement>('img-pick');
-      inp.onchange = () => { res([...(inp.files ?? [])]); inp.value = ''; };
-      inp.click();
-    }),
+    mediaSlug: () => fd?.slug || 'files',
+    uploadTo: () => `folders/${fd?.slug || 'new'}`,
+    skipSelf: false,
     onChange: (doc) => { ftexts[lang].intro = doc; fchanged(); scheduleToc(); },
     onSave: () => saveFolder()
   });
@@ -526,6 +693,7 @@ export function startWorkspace(init: Init) {
     await flush();
     if (view === 'folder' && fd?.id === id && id != null) return;
     if (!(await leaveFolder())) return;
+    await discardIfBlank();
     if (id == null) { openFolderData(blankFolder('project'), push); return; }
     setState('여는 중…');
     try { openFolderData(await api<FolderEdit>('GET', `/api/studio/folders/${id}/`), push); }
@@ -538,6 +706,7 @@ export function startWorkspace(init: Init) {
     if (!ftexts.ko.title && ftexts.ja.title) lang = 'ja';
     if (data.id) { open.add(data.id); saveOpen(); }
     setView('folder');
+    toTop();
     renderFolderProps();
     showFolderLang();
     renderFolderSide();
@@ -552,7 +721,7 @@ export function startWorkspace(init: Init) {
     fEditor.setState(fStates[lang]!);
     const t = ftexts[lang];
     const ti = $<HTMLTextAreaElement>('f-title');
-    ti.value = t.title; ti.placeholder = lang === 'ko' ? '이름' : '名前'; ti.lang = lang;
+    ti.value = t.title; ti.placeholder = lang === 'ko' ? '이름' : '名前'; ti.lang = lang; $('f-cm').lang = lang;
     ti.style.height = 'auto'; ti.style.height = ti.scrollHeight + 'px';
     for (const k of ['line', 'role', 'result'] as const) { const el = $<HTMLInputElement>(`f-${k}`); el.value = t[k]; el.lang = lang; }
     document.querySelectorAll<HTMLButtonElement>('#langs [data-lang]').forEach((b) => {
@@ -617,7 +786,7 @@ export function startWorkspace(init: Init) {
     fchanged(); renderFolderCrumb();
     document.querySelector(`#langs [data-lang="${lang}"] .led`)?.classList.toggle('on', !!t.value.trim());
   });
-  $<HTMLTextAreaElement>('f-title').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('f-line').focus(); } });
+  $<HTMLTextAreaElement>('f-title').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !composing(e)) { e.preventDefault(); $('f-line').focus(); } });
   for (const k of ['line', 'role', 'result'] as const) $(`f-${k}`).addEventListener('input', (e) => { ftexts[lang][k] = (e.target as HTMLInputElement).value; fchanged(); });
   for (const k of ['slug', 'period', 'state', 'link', 'featured'] as const) $(`f-${k}`).addEventListener('input', (e) => { (fd as any)[k] = (e.target as HTMLInputElement).value.trim(); fchanged(); });
   document.querySelectorAll<HTMLButtonElement>('#fdoc [data-kind]').forEach((b) => b.addEventListener('click', () => { fd!.kind = b.dataset.kind as 'project' | 'note'; renderFolderProps(); renderFolderCrumb(); fchanged(); }));
@@ -688,18 +857,21 @@ export function startWorkspace(init: Init) {
       fd = null; fdirty = false;
       setView('none'); setState(''); $('crumb').textContent = '';
       fillFolderSelect(); renderTree();
-      history.pushState({}, '', '/studio/');
+      history.replaceState({}, '', '/studio/');
     } catch (e) { setState((e as Error).message, 'error'); }
   });
 
-  // ── 시작
+  // ── 시작 (글을 열기 전에는 편집 버튼을 숨김)
   fillFolderSelect();
+  setView('none');
   renderTree();
   if (init.folder || init.newFolder) openFolderData(init.folder ?? blankFolder(init.newFolder ?? 'project'), false);
   else if (init.post) { load(init.post); history.replaceState({ id: init.post.id }, '', `/studio/post/${init.post.id}/`); localStorage.setItem('ws-last', String(init.post.id)); }
   else if (new URLSearchParams(location.search).has('new')) newPost(Number(new URLSearchParams(location.search).get('new')) || undefined);
   else {
+    if (/\/studio\/post\//.test(location.pathname)) history.replaceState({}, '', '/studio/');   // 지워진 글 주소
     const last = Number(localStorage.getItem('ws-last'));
-    if (last && rows.some((r) => r.id === last)) openPost(last, true);
+    // 마지막 글을 자동으로 열 때는 방문 기록을 새로 쌓지 않음 (뒤로 가기가 한 번에 되게)
+    if (last && rows.some((r) => r.id === last)) openPost(last, false).then(() => history.replaceState({ id: last }, '', `/studio/post/${last}/`));
   }
 }
