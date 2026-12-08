@@ -44,7 +44,7 @@ const user = Astro.locals.user;
       <nav aria-label="관리 메뉴" class="menu">
         {items.map((i) => <a class="key" href={i.href} aria-current={nav === i.key ? 'page' : undefined}>{i.label}</a>)}
       </nav>
-      <a class="key" href="/" target="_blank" rel="noopener"><Icon name="external" />사이트</a>
+      <a class="key site-key" href="/" target="_blank" rel="noopener" aria-label="사이트 열기"><Icon name="external" /><span class="key-text">사이트</span></a>
     </header>
   </div>
   <main id="main" class:list={["stack", app ? "studio-app" : "studio-main"]}><slot /></main>
@@ -58,7 +58,7 @@ const user = Astro.locals.user;
 
 <style is:global>
   :root { --header-h: 58px; }
-  .page { min-height: calc(100dvh - var(--page) * 2); display: grid; grid-template-rows: auto 1fr auto; gap: var(--gap); }
+  .page { min-height: calc(100dvh - var(--page) * 2); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: var(--gap); }
   .top-wrap { position: sticky; top: 0; z-index: 20; margin: 0 calc(-1 * var(--page)) calc(-1 * var(--gap)); padding: 0 var(--page) var(--gap); background: var(--bg); }
   .top { position: relative; display: flex; align-items: center; gap: 6px; padding: 8px 10px 8px 12px; min-height: var(--header-h); flex-wrap: wrap; }
   .logo { display: inline-flex; align-items: center; gap: 10px; margin-right: auto; white-space: nowrap; color: var(--h); }
@@ -121,8 +121,15 @@ const user = Astro.locals.user;
   @media (max-width: 760px) {
     .fields, .fields.three { grid-template-columns: minmax(0, 1fr); }
     .rows a.r { grid-template-columns: 1fr; }
-    .logo-sub { display: none; }
-    .menu { order: 3; width: 100%; }
-    .menu .key { flex: 1; padding: 0 8px; }
+    /* 휴대폰: 머리는 한 줄 — 로고 그림 + 옆으로 미는 메뉴 + 사이트 단추(그림만) */
+    .logo-sub, .logo-name, .site-key .key-text { display: none; }
+    .top { flex-wrap: nowrap; }
+    .logo { margin-right: 4px; }
+    .menu { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .menu::-webkit-scrollbar { display: none; }
+    .menu .key { flex: none; padding: 0 12px; white-space: nowrap; }
+    .site-key { flex: none; padding: 0 12px; }
+    /* 글쓰기: 머리는 글과 함께 올라가고, 대신 글 위의 단추 줄이 붙어 있음 */
+    .page.app .top-wrap { position: static; }
   }
 </style>

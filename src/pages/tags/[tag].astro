@@ -3,13 +3,14 @@
 import Shell from '../../layouts/Shell.astro';
 import PostRow from '../../components/PostRow.astro';
 import SectionHead from '../../components/SectionHead.astro';
-import { t } from '../../lib/i18n';
+import { t, path } from '../../lib/i18n';
 const d = t(Astro.locals.lang);
 const tag = decodeURIComponent(Astro.params.tag ?? '');
 const posts = (await Astro.locals.vault()).allPosts().filter((p) => p.tags.includes(tag));
 if (!posts.length) return Astro.rewrite('/404/');
 ---
-<Shell title={`#${tag}`} nav="home">
+<Shell title={`#${tag}`} nav="blog">
+  <p class="m crumbs"><a href={path('/blog/', Astro.locals.lang)}>{d.blog}</a><span>/</span><span style="color: var(--h)">#{tag}</span></p>
   <section class="mod" style="padding: var(--pad-y) var(--pad-x)">
     <SectionHead as="h1" title={`#${tag}`} meta={`${d.nPosts(posts.length)} · ${d.newestFirst}`} />
     <ul class="list">{posts.map((p) => <PostRow post={p} />)}</ul>

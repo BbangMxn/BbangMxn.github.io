@@ -180,7 +180,7 @@ export async function saveFolder(id: number | null, input: FolderInput) {
   const slug = slugOf(input.slug, str(texts[0].t!.title, 120));
   const clash = await env.DB.prepare('SELECT id FROM folders WHERE slug = ?1 AND id != ?2').bind(slug, id ?? 0).first();
   if (clash) throw new Bad('같은 주소(slug)의 폴더가 있습니다');
-  if (['studio', 'api', 'media', 'ja', 'projects', 'portfolio', 'tags'].includes(slug)) throw new Bad('이 주소(slug)는 사이트에서 쓰고 있습니다');
+  if (['studio', 'api', 'media', 'ja', 'blog', 'projects', 'portfolio', 'tags'].includes(slug)) throw new Bad('이 주소(slug)는 사이트에서 쓰고 있습니다');
   const kind = input.kind === 'project' ? 'project' : 'note';
   const featured = input.featured === '' || input.featured == null ? null : Number(input.featured);
   if (featured != null && !Number.isInteger(featured)) throw new Bad('대표 사례 순서는 숫자');

@@ -1,0 +1,29 @@
+---
+// 프로젝트 카드: 표지 · 이름 · 한 줄 설명 · 상태/글 수/최근 날짜 — 프로젝트 목록과 홈이 같이 씀
+import Cover from './Cover.astro';
+import { fmtDate, type Folder, type Post } from '../lib/vault';
+import { t, langOf } from '../lib/i18n';
+interface Props { folder: Folder; posts: Post[] }
+const { folder: f, posts } = Astro.props;
+const d = t(Astro.locals.lang);
+const L = (s: unknown) => langOf(s, Astro.locals.lang);
+const last = posts.at(-1);
+---
+<a class="hov card inner" href={f.url}>
+  <Cover folder={f} class="card-cover" />
+  <span class="card-body">
+    <span style="display: flex; align-items: center; gap: 8px">
+      <span class="ico project" aria-hidden="true"></span>
+      <span class="tt" style="font-weight: 600; font-size: 17px; color: var(--h)" lang={L(f.title)}>{f.title}</span>
+    </span>
+    {f.data.line && <span style="font-size: 14px; color: var(--sec); line-height: 1.6" lang={L(f.data.line)}>{f.data.line}</span>}
+    <span class="m" style="border-top: 1px solid var(--rule); padding-top: 8px; margin-top: auto">{[f.data.state, d.postsN(posts.length), last ? d.recent(fmtDate(last.date)) : ''].filter(Boolean).join(' · ')}</span>
+  </span>
+</a>
+
+<style is:global>
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--gap); }
+  .card { background: var(--s1); display: flex; flex-direction: column; }
+  .card .card-cover { aspect-ratio: 16 / 8; }
+  .card-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+</style>

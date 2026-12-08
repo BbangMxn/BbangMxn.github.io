@@ -69,6 +69,15 @@ h1 { letter-spacing: -.02em; }
 .list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
 .list > li { border-bottom: 1px solid var(--rule); }
 
+/* 경로 (블로그 / 폴더 / #01) */
+.crumbs { margin: 0; padding: 4px 2px; display: flex; flex-wrap: wrap; gap: 8px; }
+.crumbs a { color: var(--mute); }
+.crumbs a:hover { color: var(--acc); }
+
+/* 구역 제목 옆 '모두 보기' */
+.see-all { display: inline-flex; align-items: center; gap: 6px; color: var(--sec); }
+.see-all:hover { color: var(--acc); }
+
 /* 이미지 자리 */
 .ph { background: var(--s2); display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: var(--r-in); }
 /* 이미지가 없는 자리(만든 표지 · 사진 없는 프로필): 장비 패널의 타공판처럼 점을 깔고, 글자가 있는 왼쪽으로 갈수록 옅어짐 */

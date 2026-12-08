@@ -18,8 +18,8 @@ const next = series[i + 1];
 const toc = (body?.headings ?? []).filter((h) => h.depth <= 3);
 const bodyLang = body?.lang ?? lang;
 ---
-<Shell title={post.title} nav={post.folder.kind === 'project' ? 'projects' : 'home'} description={post.description} progress>
-  <p class="m crumbs"><a href={path('/', lang)}>{d.home}</a><span>/</span><a href={post.folder.url}>{post.folder.title}</a><span>/</span><span style="color: var(--h)">{post.no}</span></p>
+<Shell title={post.title} nav={post.folder.kind === 'project' ? 'projects' : 'blog'} description={post.description} progress>
+  <p class="m crumbs">{post.folder.kind === 'project' ? <a href={path('/projects/', lang)}>{d.projects}</a> : <a href={path('/blog/', lang)}>{d.blog}</a>}<span>/</span><a href={post.folder.url}>{post.folder.title}</a><span>/</span><span style="color: var(--h)">{post.no}</span></p>
 
   <article class="mod post" lang={bodyLang}>
    <div class="post-grid">
@@ -108,8 +108,6 @@ const bodyLang = body?.lang ?? lang;
 
 <style>
   .fallback { margin: 0 0 16px; padding: 10px 14px; background: var(--s1); color: var(--sec); font-size: 14px; }
-  .crumbs { margin: 0; padding: 4px 2px; display: flex; gap: 8px; }
-  .crumbs a { color: var(--mute); }
   .post { container-type: inline-size; padding: clamp(20px, 3vw, 36px) clamp(18px, 3.5vw, 44px) 48px; }
   .post-grid { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); }
   /* 글 칸이 넓으면 목차를 오른쪽에 고정 */

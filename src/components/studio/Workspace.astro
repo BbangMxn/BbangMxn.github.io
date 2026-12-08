@@ -397,7 +397,12 @@ const init = { posts, folders, post, folder, newFolder: folderId === 'new' ? (As
     .ws[data-ex='open'] .ws-scrim, .ws[data-side='open'] .ws-scrim { display: block; position: fixed; inset: 0; z-index: 38; border: 0; background: var(--scrim); }
     .ws-doc { min-height: calc(100dvh - 90px); }
     .doc-scroll { overflow: visible; }
-    .crumb { order: 10; flex-basis: 100%; }
+    /* 단추 줄은 스크롤해도 위에 붙어 있어 저장 상태 · 읽기 · 반영이 늘 손에 닿음. 위치 표시는 제목과 겹쳐 숨김 */
+    .doc-bar { position: sticky; top: 0; z-index: 15; background: var(--mod); padding: 6px 8px; min-height: 0; }
+    .crumb { display: none; }
+    #langs { margin-right: auto; }
+    /* 16px 보다 작은 입력칸은 iOS 가 누를 때 화면을 확대함 */
+    .ws :is(input, select, textarea):not(.doc-title) { font-size: 16px; }
     /* 접기 단추 셋은 첫 줄 왼쪽에 모음 */
     .bar-sep { display: none; }
     #ex-toggle { order: -3; } #focus-toggle { order: -2; } #side-toggle { order: -1; }

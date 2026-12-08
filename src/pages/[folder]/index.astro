@@ -15,8 +15,8 @@ const posts = v.postsIn(folder);
 const intro = v.resolve(await folderIntro(folder.id, lang));
 const isProject = folder.kind === 'project';
 ---
-<Shell title={folder.title} nav={isProject ? 'projects' : 'home'} description={folder.data.line}>
-  <p class="m crumbs"><a href={path('/', lang)}>{d.home}</a><span>/</span>{isProject && <><a href={path('/projects/', lang)}>{d.projects}</a><span>/</span></>}<span style="color: var(--h)" lang={langOf(folder.title, lang)}>{folder.title}</span></p>
+<Shell title={folder.title} nav={isProject ? 'projects' : 'blog'} description={folder.data.line}>
+  <p class="m crumbs">{isProject ? <a href={path('/projects/', lang)}>{d.projects}</a> : <a href={path('/blog/', lang)}>{d.blog}</a>}<span>/</span><span style="color: var(--h)" lang={langOf(folder.title, lang)}>{folder.title}</span></p>
 
   {isProject ? <ProjectFacts folder={folder} /> : (
     <section class="mod" style="padding: var(--pad-y) var(--pad-x); display: flex; align-items: center; gap: 10px">
@@ -35,6 +35,4 @@ const isProject = folder.kind === 'project';
 </Shell>
 
 <style>
-  .crumbs { margin: 0; padding: 4px 2px; display: flex; gap: 8px; }
-  .crumbs a { color: var(--mute); }
 </style>

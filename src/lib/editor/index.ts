@@ -179,6 +179,8 @@ const theme = EditorView.theme({
 
 export function createEditor(opts: EditorOptions) {
   const extensions: Extension[] = [
+    // 휴대폰: 위에 붙은 단추 줄(약 100px)에 커서가 가리지 않게 그만큼 띄워서 스크롤
+    EditorView.scrollMargins.of(() => (matchMedia('(max-width: 760px)').matches ? { top: 108, bottom: 24 } : null)),
     history(),
     drawSelection(),
     dropCursor(),

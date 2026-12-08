@@ -13,15 +13,16 @@ import { t, path, splitLang, other, LANG_NAME, LANGS } from '../lib/i18n';
 interface Props {
   title: string;
   description?: string;
-  nav?: 'home' | 'projects' | 'portfolio' | 'none';
+  nav?: 'home' | 'blog' | 'projects' | 'portfolio' | 'none';
   progress?: boolean;   // 글 읽기: 헤더 아래 읽은 만큼 선
 }
 const { title, description, nav = 'none', progress = false } = Astro.props;
 const lang = Astro.locals.lang;
 const d = t(lang);
 const { profile } = await Astro.locals.vault();
+// 홈은 로고가 맡고, 메뉴에는 넣지 않음 (아래 메뉴에는 둠)
 const items = [
-  { key: 'home', href: path('/', lang), label: d.home },
+  { key: 'blog', href: path('/blog/', lang), label: d.blog },
   { key: 'projects', href: path('/projects/', lang), label: d.projects },
   { key: 'portfolio', href: path('/portfolio/', lang), label: d.portfolio }
 ] as const;
@@ -70,7 +71,7 @@ const owner = profile.name ?? 'bbang';
 <div class="page">
   <div class="top-wrap">
   <header class="mod top">
-    <a href={path('/', lang)} class="logo" aria-label={`BbangMxn ${d.home}`}><Logo /><span class="logo-name">BbangMxn</span></a>
+    <a href={path('/', lang)} class="logo" aria-label={`BbangMxn ${d.home}`} title={d.home} aria-current={nav === 'home' ? 'page' : undefined}><Logo /><span class="logo-name">BbangMxn</span></a>
     <nav aria-label={d.menu} class="menu">
       {items.map((i) => <a class="key" href={i.href} aria-current={nav === i.key ? 'page' : undefined}>{i.label}</a>)}
     </nav>
@@ -91,6 +92,7 @@ const owner = profile.name ?? 'bbang';
   <footer class="mod foot">
     <span class="m">© {new Date().getFullYear()} {owner}</span>
     <nav aria-label={d.footMenu} class="foot-nav">
+      <a class="m" href={path('/', lang)}>{d.home}</a>
       {items.map((i) => <a class="m" href={i.href}>{i.label}</a>)}
       <a class="m" href={path('/rss.xml', lang)}><Icon name="rss" size={14} />RSS</a>
     </nav>
