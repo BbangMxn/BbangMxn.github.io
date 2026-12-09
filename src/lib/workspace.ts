@@ -467,10 +467,11 @@ export function startWorkspace(init: Init) {
   const scroll = $('scroll');
   let gutterPos = 0, dragging = false;
   let gutterEl: HTMLElement | null = null, gutterTop = -1;
-  scroll.addEventListener('mousemove', (e) => {
+  // 손잡이를 그 줄 왼쪽에 놓음. 마우스는 올려 둔 줄, 터치는 누른 줄
+  const placeGutter = (target: EventTarget | null) => {
     if (dragging || !blockMenu.hidden) return;
     if ((view === 'post' && reading) || view === 'none') { gutter.hidden = true; gutterEl = null; return; }
-    const el = (e.target as HTMLElement).closest?.('.cm-line, .cm-lp-tablew') as HTMLElement | null;
+    const el = (target as HTMLElement | null)?.closest?.('.cm-line, .cm-lp-tablew') as HTMLElement | null;
     if (!el || !cur().view.dom.contains(el)) return;
     const r = el.getBoundingClientRect(), s = scroll.getBoundingClientRect();
     const top = Math.round(r.top - s.top + scroll.scrollTop);
@@ -482,9 +483,15 @@ export function startWorkspace(init: Init) {
     const mid = el.classList.contains('cm-line') ? (parseFloat(cs.paddingTop) || 0) + lh / 2 : 22;
     gutter.hidden = false;
     gutter.style.top = `${top + mid - 12}px`;
-    gutter.style.left = `${r.left - s.left - 48}px`;
+    // 글 왼쪽 여백 안에 — 휴대폰처럼 여백이 좁으면 화면 밖으로 나가지 않게
+    gutter.style.left = `${Math.max(0, r.left - s.left - gutter.offsetWidth - 4)}px`;
     gutterPos = cur().view.posAtDOM(el);
-  });
+  };
+  const hideGutter = () => { gutter.hidden = true; gutterEl = null; };
+  scroll.addEventListener('mousemove', (e) => placeGutter(e.target));
+  scroll.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse' && !gutter.contains(e.target as Node)) placeGutter(e.target); });
+  // 글자를 치기 시작하면 줄이 밀리므로 손잡이는 치움
+  scroll.addEventListener('beforeinput', hideGutter, true);
   gutter.addEventListener('mousedown', (e) => e.preventDefault());
   $('gutter-add').addEventListener('click', () => {
     const v = cur().view;
@@ -505,17 +512,15 @@ export function startWorkspace(init: Init) {
     const b = blockAt(v.state, gutterPos);
     const x0 = e.clientX, y0 = e.clientY;
     let target: number | 'end' | null = null;
-    grip.setPointerCapture(e.pointerId);
-    const move = (ev: PointerEvent) => {
-      if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
-      dragging = true;
-      ws.classList.add('dragging');
+    try { grip.setPointerCapture(e.pointerId); } catch { /* 이미 끝난 터치 — 잡지 못해도 아래 흐름은 그대로 */ }
+    let lastY = y0, raf = 0;
+    // 놓을 자리: 손가락 밑 블록의 위 · 아래 가운데 가까운 쪽
+    const aim = () => {
       const s = scroll.getBoundingClientRect();
-      if (ev.clientY < s.top + 48) scroll.scrollTop -= 14; else if (ev.clientY > s.bottom - 48) scroll.scrollTop += 14;
-      const lb = v.lineBlockAtHeight(ev.clientY - v.documentTop);
+      const lb = v.lineBlockAtHeight(lastY - v.documentTop);
       const tb = blockAt(v.state, lb.from);
       const top = v.lineBlockAt(tb.from).top + v.documentTop, bottom = v.lineBlockAt(tb.to).bottom + v.documentTop;
-      const before = ev.clientY < (top + bottom) / 2;
+      const before = lastY < (top + bottom) / 2;
       target = before ? tb.from : tb.to >= v.state.doc.length ? 'end' : tb.to + 1;
       const c = v.contentDOM.getBoundingClientRect();
       dropLine.hidden = false;
@@ -523,7 +528,24 @@ export function startWorkspace(init: Init) {
       dropLine.style.left = `${c.left - s.left}px`;
       dropLine.style.width = `${c.width}px`;
     };
+    const edge = () => {
+      raf = 0;
+      if (!dragging) return;
+      const page = exDrawer.matches;   // 휴대폰: 글 칸이 아니라 화면이 스크롤
+      const s = scroll.getBoundingClientRect();
+      const lo = page ? 120 : s.top + 48, hi = page ? innerHeight - 64 : s.bottom - 48;
+      const step = lastY < lo ? -10 : lastY > hi ? 10 : 0;
+      if (step) { page ? window.scrollBy(0, step) : (scroll.scrollTop += step); aim(); }
+      raf = requestAnimationFrame(edge);
+    };
+    const move = (ev: PointerEvent) => {
+      if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+      lastY = ev.clientY;
+      if (!dragging) { dragging = true; ws.classList.add('dragging'); raf = requestAnimationFrame(edge); }
+      aim();
+    };
     const up = () => {
+      cancelAnimationFrame(raf);
       grip.removeEventListener('pointermove', move);
       grip.removeEventListener('pointerup', up);
       grip.removeEventListener('pointercancel', up);
@@ -531,13 +553,15 @@ export function startWorkspace(init: Init) {
       dropLine.hidden = true;
       const wasDrag = dragging;
       dragging = false;
-      if (wasDrag) { if (target != null) moveBlock(v, b, target); gutter.hidden = true; }
+      if (wasDrag) { if (target != null) moveBlock(v, b, target); hideGutter(); }
       else openBlockMenu(b);
     };
     grip.addEventListener('pointermove', move);
     grip.addEventListener('pointerup', up);
     grip.addEventListener('pointercancel', up);
   });
+
+  grip.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // 블록 메뉴: 모양 바꾸기 · 복제 · 지우기
   const TURN: [BlockKind, string][] = [['text', 'T'], ['h1', 'H1'], ['h2', 'H2'], ['h3', 'H3'], ['bullet', '•'], ['number', '1.'], ['todo', '☐'], ['quote', '❝'], ['callout', 'ⓘ'], ['code', '{ }']];

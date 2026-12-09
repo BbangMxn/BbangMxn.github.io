@@ -408,6 +408,9 @@ const init = { posts, folders, post, folder, newFolder: folderId === 'new' ? (As
     #ex-toggle { order: -3; } #focus-toggle { order: -2; } #side-toggle { order: -1; }
     .save-state { margin-left: auto; }
     .prop { grid-template-columns: 84px minmax(0, 1fr); }
-    .gutter { display: none !important; }
+    /* 휴대폰: 누른 줄 왼쪽 여백에 손잡이(⋮⋮)만 — 블록 넣기는 '/' 로 */
+    #gutter-add { display: none; }
+    #gutter-grip { position: relative; }
+    #gutter-grip::before { content: ''; position: absolute; inset: -10px 0 -10px -8px; }   /* 손가락으로 잡기 쉽게 */
   }
 </style>
