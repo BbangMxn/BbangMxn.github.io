@@ -1,11 +1,11 @@
 ---
-// 로고 — 식빵(빵) 한 조각 안에 b. 색은 테마의 포인트 색을 따라감 (public/favicon.svg 와 같은 모양)
+// 로고 — 굵은 B 에 빵 칼집 두 줄. 모양은 scripts/logo.mjs 에서 만들고, 색은 테마의 포인트 색을 따라감
+import { LOGO_PATH } from '../lib/logo.mjs';
 interface Props { size?: number }
-const { size = 32 } = Astro.props;
+const { size = 30 } = Astro.props;
 ---
-<svg class="logo-mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-  <path fill="var(--acc)" d="M6.5 13.6C3.6 13.2 2 10.9 2.6 8.6 3.6 5 9.2 3 16 3s12.4 2 13.4 5.6c.6 2.3-1 4.6-3.9 5V25.5A3.5 3.5 0 0 1 22 29H10a3.5 3.5 0 0 1-3.5-3.5Z" />
-  <path fill="none" stroke="var(--onacc)" stroke-width="3" stroke-linecap="round" d="M12 8.6V23.4M12 17.2a4.3 4.3 0 1 1 0 3.4" />
+<svg class="logo-mark" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+  <path fill="var(--acc)" fill-rule="evenodd" d={LOGO_PATH} />
 </svg>
 
 <style>

@@ -19,19 +19,21 @@ const toc = (body?.headings ?? []).filter((h) => h.depth <= 3);
 const bodyLang = body?.lang ?? lang;
 ---
 <Shell title={post.title} nav={post.folder.kind === 'project' ? 'projects' : 'blog'} description={post.description} progress>
-  <p class="m crumbs">{post.folder.kind === 'project' ? <a href={path('/projects/', lang)}>{d.projects}</a> : <a href={path('/blog/', lang)}>{d.blog}</a>}<span>/</span><a href={post.folder.url}>{post.folder.title}</a><span>/</span><span style="color: var(--h)">{post.no}</span></p>
+  <p class="m crumbs">{post.folder.kind === 'project' ? <a href={path('/projects/', lang)}>{d.projects}</a> : <a href={path('/blog/', lang)}>{d.blog}</a>}<span>/</span><a href={post.folder.url}>{post.folder.title}</a><span>/</span><span style="color: var(--h)">{post.no || post.title}</span></p>
 
   <article class="mod post" lang={bodyLang}>
    <div class="post-grid">
     <header class="post-head">
     {bodyLang !== lang && <p class="fallback" lang={lang}>{bodyLang === 'ko' ? d.fallback : d.fallbackJa}</p>}
-    <p class="m" style="margin: 0 0 8px; display: flex; align-items: center; gap: 8px"><span class={`ico ${post.folder.kind}`} aria-hidden="true"></span>{post.folder.title} {post.no}</p>
+    <p class="m" style="margin: 0 0 8px; display: flex; align-items: center; gap: 8px"><span class={`ico ${post.folder.kind}`} aria-hidden="true"></span>{post.folder.title} {!post.numbered && post.no}</p>
+    {post.secret && <p class="fallback" lang={lang}>{d.secretNote}</p>}
     <h1 class="post-title">{post.title}</h1>
     <dl class="props" lang={lang}>
       <div><dt class="m">{d.written}</dt><dd class="m" style="color: var(--h)"><time datetime={post.date.toISOString().slice(0, 10)}>{fmtDate(post.date)}</time></dd></div>
       <div><dt class="m">{d.folder}</dt><dd><a href={post.folder.url}>{post.folder.title}</a></dd></div>
       {post.tags.length > 0 && <div><dt class="m">{d.tags}</dt><dd>{post.tags.map((tag) => <a href={path(`/tags/${encodeURIComponent(tag)}/`, lang)} style="color: var(--sec); margin-right: 8px">#{tag}</a>)}</dd></div>}
       <div><dt class="m">{d.readTime}</dt><dd class="m">{d.min(post.minutes)}</dd></div>
+      {v.owner && <div><dt class="m">{d.studio}</dt><dd><a href={`/studio/post/${post.id}/`}>{d.edit}</a></dd></div>}
     </dl>
     </header>
     {toc.length > 2 && (
@@ -50,11 +52,11 @@ const bodyLang = body?.lang ?? lang;
   </nav>
 
   <section class="mod" style="padding: var(--pad-y) var(--pad-x)">
-    <SectionHead title={d.folderPosts(post.folder.title)} meta={`${d.nPosts(series.length)} · ${d.oldestFirst}`} />
+    <SectionHead title={d.folderPosts(post.folder.title)} meta={`${d.nPosts(series.length)} · ${post.numbered ? d.byNumber : d.oldestFirst}`} />
     <ol class="list">
       {series.map((p) => (
         <li><a class="series-row" href={p.url} aria-current={p === post ? 'page' : undefined}>
-          <span class="m" style="width: 30px">{p.no}</span><span style="flex: 1" lang={p.textLang}>{p.title}</span><span class="m">{fmtDate(p.date)}</span>
+          <span class="m" style="width: 48px; flex: none">{p.no}</span><span style="flex: 1" lang={p.textLang}>{p.short}{p.secret && <span class="secret" lang={lang}>{d.secret}</span>}</span><span class="m">{fmtDate(p.date)}</span>
         </a></li>
       ))}
     </ol>

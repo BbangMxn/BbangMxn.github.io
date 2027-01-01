@@ -11,5 +11,6 @@ Astro.response.status = 404;
     <h1 style="margin: 0 0 8px; font-size: var(--fs-title)">{d.notFoundTitle}</h1>
     <p style="margin: 0 0 16px; color: var(--sec)">{d.notFoundBody}</p>
     <a class="key" href={path('/', lang)}>{d.goHome}</a>
+    {!Astro.locals.user && <a class="key" href={`/auth/login/?next=${encodeURIComponent(Astro.locals.path)}`} rel="nofollow">{d.login}</a>}
   </section>
 </Shell>

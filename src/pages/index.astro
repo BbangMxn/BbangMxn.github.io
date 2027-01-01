@@ -26,7 +26,7 @@ const no = () => String(++n).padStart(2, '0');
       <Cover folder={top.folder} class="latest-cover" eager />
       <span class="latest-body">
         <span class="eyebrow"><span class="num">01</span>{d.latest}<span style="margin-left: auto">{fmtDate(top.date)}</span></span>
-        <span class="m" style="display: flex; align-items: center; gap: 8px"><span class={`ico ${top.folder.kind}`} aria-hidden="true"></span>{top.folder.title} {top.no}</span>
+        <span class="m" style="display: flex; align-items: center; gap: 8px"><span class={`ico ${top.folder.kind}`} aria-hidden="true"></span>{top.folder.title} {!top.numbered && top.no}</span>
         <span class="tt latest-title" lang={top.textLang}>{top.title}</span>
         {top.description && <span style="font-size: 15px; color: var(--sec)" lang={langOf(top.description, lang)}>{top.description}</span>}
         <span class="m" style="margin-top: auto">{d.minRead(top.minutes)}</span>

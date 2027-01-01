@@ -52,6 +52,7 @@ const owner = profile.name ?? 'bbang';
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="alternate" type="application/rss+xml" title="bbang" href={path('/rss.xml', lang)}>
 <link rel="sitemap" href="/sitemap.xml">
 {/* 미리 받는 것은 영문 조각 하나뿐 — 한글 · 일본어는 100개 넘는 조각으로 나뉘어 있어, 화면에 나온 글자의 조각만 그때 받는다 */}
@@ -83,6 +84,15 @@ const owner = profile.name ?? 'bbang';
     {progress && <span class="progress" aria-hidden="true"><span id="progress-bar"></span></span>}
   </header>
   </div>
+
+  {Astro.locals.user && (
+    <div class="mod owner" role="status">
+      <span class="m">{d.ownerView}</span>
+      <a class="m" href="/studio/">{d.studio}</a>
+      <a class="m" href="?as=visitor">{d.asVisitor}</a>
+      <form method="post" action="/auth/logout/"><button type="submit" class="m">{d.logout}</button></form>
+    </div>
+  )}
 
   <div class="shell">
     <aside class="side" aria-label={d.profile}><Profile compact={nav !== 'portfolio'} /><div class="mod side-fill" aria-hidden="true"></div></aside>
@@ -148,7 +158,7 @@ const owner = profile.name ?? 'bbang';
   html { scroll-padding-top: calc(var(--header-h) + 16px); }
   .skip { position: absolute; left: -9999px; top: 8px; z-index: 30; background: var(--h); color: var(--bg); padding: 8px 12px; }
   .skip:focus { left: 8px; }
-  .page { min-height: calc(100dvh - var(--page) * 2); display: grid; grid-template-rows: auto 1fr auto; gap: var(--gap); }
+  .page { min-height: calc(100dvh - var(--page) * 2); display: flex; flex-direction: column; gap: var(--gap); }
 
   /* 헤더: 스크롤해도 위에 고정. 바깥 띠가 바탕색으로 위 · 아래 틈을 가림 */
   .top-wrap {
@@ -173,7 +183,13 @@ const owner = profile.name ?? 'bbang';
   .progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; overflow: hidden; }
   .progress > span { display: block; height: 100%; background: var(--acc); transform-origin: 0 50%; transform: scaleX(0); }
 
-  .shell { display: grid; grid-template-columns: clamp(280px, 22vw, 380px) minmax(0, 1fr); gap: var(--gap); align-items: stretch; }
+  .owner { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding: 8px var(--pad-x); }
+  .owner > span { margin-right: auto; }
+  .owner a, .owner button { min-height: 28px; display: inline-flex; align-items: center; padding: 0; border: 0; background: none; color: var(--sec); cursor: pointer; }
+  .owner a:hover, .owner button:hover { color: var(--acc); }
+  .secret { display: inline-block; margin-left: 8px; padding: 0 8px; border: 1px dashed var(--rule); border-radius: var(--r-pill); font-size: 12px; font-weight: 400; color: var(--mute); vertical-align: 1px; }
+
+  .shell { flex: 1 0 auto; display: grid; grid-template-columns: clamp(280px, 22vw, 380px) minmax(0, 1fr); gap: var(--gap); align-items: stretch; }
   .side { display: flex; flex-direction: column; gap: var(--gap); }
   .side .pf { top: calc(var(--header-h) + var(--gap)) !important; }
   .side-fill { flex: 1; }

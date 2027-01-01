@@ -1,13 +1,14 @@
 // 글쓰기 작업 공간 (브라우저) — 탐색기 · 편집기 · 속성 · 자동 저장 · 반영
 import { api, uploadFile } from './studio-client';
 import { createEditor, type Editor } from './editor';
+import { inReadingOrder } from './order.mjs';
 import type { EditorState } from '@codemirror/state';
 import { startCompletion } from '@codemirror/autocomplete';
 import { blockAt, moveBlock, duplicateBlock, deleteBlock, turnInto, BLOCK_NAME, type Block, type BlockKind } from './editor/commands';
 
 type Lang = 'ko' | 'ja';
 type Text = { title: string; description: string; body: string };
-type Folder = { id: number; slug: string; kind: 'project' | 'note'; ko: string | null; ja: string | null; posts: number };
+type Folder = { id: number; slug: string; kind: 'project' | 'note'; ko: string | null; ja: string | null; posts: number; private: number };
 type Row = { id: number; slug: string; draft: number; date: string; folder_id: number; ko: string | null; ja: string | null; pending: number };
 type Post = {
   id: number; folderId: number; date: string; slug: string; tags: string[]; draft: boolean;
@@ -16,7 +17,7 @@ type Post = {
   backlinks: { id: number; date: string; title: string }[];
 };
 type FolderText = { title: string; line: string; role: string; result: string; intro: string };
-type FolderEdit = { id: number | null; slug: string; kind: 'project' | 'note'; cover: string | null; langs: string[]; period: string; state: string; link: string; featured: string | number; texts: Partial<Record<Lang, Partial<FolderText>>> };
+type FolderEdit = { id: number | null; slug: string; kind: 'project' | 'note'; cover: string | null; langs: string[]; period: string; state: string; link: string; featured: string | number; private: boolean; texts: Partial<Record<Lang, Partial<FolderText>>> };
 type Init = { posts: Row[]; folders: Folder[]; post: Post | null; folder: FolderEdit | null; newFolder: 'project' | 'note' | null; user: string };
 
 const LANGS: Lang[] = ['ko', 'ja'];
@@ -158,7 +159,7 @@ export function startWorkspace(init: Init) {
       failed = false;
       renderProps(); updateRow(post, true);
       showSaved();
-      setState(post.draft ? '반영했습니다 · 비공개' : '반영했습니다 · 사이트에 공개됨');
+      setState(post.draft || folderOf(post.folderId)?.private ? '반영했습니다 · 나만 봄' : '반영했습니다 · 사이트에 공개됨');
     } catch (e) {
       setState(`반영 못 함 — ${(e as Error).message}`, 'error');
       btn.disabled = false;
@@ -264,11 +265,12 @@ export function startWorkspace(init: Init) {
     const pub = $('p-public');
     pub.setAttribute('aria-pressed', String(!post.draft));
     pub.textContent = post.draft ? '비공개' : '공개';
-    $('p-public-note').textContent = post.draft ? '나만 봄 — 반영해도 사이트에 안 나감' : (post.publicNow ? '사이트에 공개 중' : '반영하면 사이트에 나감');
+    const hiddenFolder = !!folderOf(post.folderId)?.private;
+    $('p-public-note').textContent = hiddenFolder ? '폴더가 비공개라 나만 봄' : post.draft ? (post.publicNow ? '반영하면 사이트에서 내려가고 나만 봄' : '나만 봄 — 로그인하면 사이트에서도 읽음') : (post.publicNow ? '사이트에 공개 중' : '반영하면 누구나 봄');
     renderTags();
     const view = $<HTMLAnchorElement>('m-view');
     view.href = `/${post.folderSlug}/${post.publishedSlug}/`;
-    view.toggleAttribute('hidden', !post.publicNow);
+    view.toggleAttribute('hidden', !post.everPublished);   // 비공개 글도 주인은 사이트에서 읽음
   }
   function renderTags() {
     const box = $('p-tags');
@@ -318,11 +320,11 @@ export function startWorkspace(init: Init) {
       if (!list.length) continue;
       html.push(`<p class="ex-sec"><span>${kind === 'project' ? '프로젝트' : '폴더'}</span></p>`);
       for (const f of list) {
-        const ps = rows.filter((r) => r.folder_id === f.id && (!q || rowTitle(r).toLowerCase().includes(q)));
+        const ps = treeOrder(rows.filter((r) => r.folder_id === f.id)).filter((r) => !q || rowTitle(r).toLowerCase().includes(q));
         if (q && !ps.length && !folderName(f).toLowerCase().includes(q)) continue;
         const isOpen = !!q || open.has(f.id);
         html.push(`<div class="ex-folder" aria-expanded="${isOpen}" data-folder="${f.id}">
-          <button type="button" class="tw" data-toggle="${f.id}" aria-expanded="${isOpen}"><svg class="caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="fk ${f.kind}"></span><span class="nm">${esc(folderName(f))}</span><span class="ct">${rows.filter((r) => r.folder_id === f.id).length}</span></button>
+          <button type="button" class="tw" data-toggle="${f.id}" aria-expanded="${isOpen}"><svg class="caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="fk ${f.kind}"></span><span class="nm${f.private ? ' private' : ''}"${f.private ? ' title="비공개 폴더"' : ''}>${esc(folderName(f))}</span><span class="ct">${rows.filter((r) => r.folder_id === f.id).length}</span></button>
           <button type="button" class="fa" data-new="${f.id}" aria-label="${esc(folderName(f))}에 새 글" title="이 폴더에 새 글">＋</button>
           <a class="fa" href="/studio/folders/${f.id}/" data-finfo="${f.id}" aria-label="${esc(folderName(f))} 폴더 설정" title="폴더 설정">⋯</a>
         </div>`);
@@ -674,12 +676,15 @@ export function startWorkspace(init: Init) {
   }
   const cur = () => (view === 'folder' ? fEditor : editor);
 
-  /** 사이트와 같은 글 번호: 공개된 글을 작성일 순으로 #01, #02 … */
+  const rowKey = (r: Row) => ({ title: rowTitle(r), date: r.date, id: r.id });
+  /** 사이트와 같은 글 번호: 제목의 번호, 없으면 공개된 글을 작성일 순으로 01, 02 … */
   function numbers(folderId: number) {
-    const m = new Map<number, string>();
-    rows.filter((r) => r.folder_id === folderId && !r.draft).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id))
-      .forEach((r, i) => m.set(r.id, String(i + 1).padStart(2, '0')));
-    return m;
+    return new Map(inReadingOrder(rows.filter((r) => r.folder_id === folderId && !r.draft), rowKey).map((r) => [r.item.id, r.numbered ? '' : r.no.slice(1)]));
+  }
+  /** 탐색기의 순서: 번호가 있는 폴더는 번호 순, 나머지는 최근 글 먼저 */
+  function treeOrder(list: Row[]) {
+    const o = inReadingOrder(list, rowKey);
+    return o[0]?.numbered ? o.map((r) => r.item) : list;
   }
   function fillFolderSelect() {
     folderSel.innerHTML = ['project', 'note'].map((k) => `<optgroup label="${k === 'project' ? '프로젝트' : '폴더'}">${folders.filter((f) => f.kind === k).map((f) => `<option value="${f.id}">${esc(folderName(f))}</option>`).join('')}</optgroup>`).join('');
@@ -692,7 +697,7 @@ export function startWorkspace(init: Init) {
   const fStates: Partial<Record<Lang, EditorState>> = {};
   let fdirty = false, fsaving = false;
   function fblank(): FolderText { return { title: '', line: '', role: '', result: '', intro: '' }; }
-  function blankFolder(kind: 'project' | 'note'): FolderEdit { return { id: null, slug: '', kind, cover: null, langs: [], period: '', state: '', link: '', featured: '', texts: {} }; }
+  function blankFolder(kind: 'project' | 'note'): FolderEdit { return { id: null, slug: '', kind, cover: null, langs: [], period: '', state: '', link: '', featured: '', private: false, texts: {} }; }
 
   const fEditor = makeEditor({
     parent: $('f-cm'),
@@ -705,7 +710,7 @@ export function startWorkspace(init: Init) {
   });
 
   function fchanged() { fdirty = true; setState('저장 안 됨', 'pending'); }
-  function fshowState() { setState(fd?.id ? (fdirty ? '저장 안 됨' : '저장됨 · 사이트에 반영됨') : '새 폴더 — 이름을 쓰고 저장', fdirty ? 'pending' : ''); }
+  function fshowState() { setState(fd?.id ? (fdirty ? '저장 안 됨' : fd.private ? '저장됨 · 나만 봄' : '저장됨 · 사이트에 반영됨') : '새 폴더 — 이름을 쓰고 저장', fdirty ? 'pending' : ''); }
 
   /** 폴더 정보를 고치다 다른 곳으로 갈 때: 바뀐 게 있으면 저장 (실패하면 머묾) */
   async function leaveFolder() {
@@ -765,6 +770,10 @@ export function startWorkspace(init: Init) {
     $('fdoc').classList.toggle('note', fd.kind === 'note');
     $('f-kicker').textContent = fd.kind === 'project' ? '프로젝트 정보' : '폴더 정보';
     document.querySelectorAll<HTMLButtonElement>('#fdoc [data-kind]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.kind === fd!.kind)));
+    const pub = $('f-public');
+    pub.setAttribute('aria-pressed', String(!fd.private));
+    pub.textContent = fd.private ? '비공개' : '공개';
+    $('f-public-note').textContent = fd.private ? '안에 든 글까지 모두 나만 봄' : '공개한 글만 사이트에 나감';
     $<HTMLInputElement>('f-slug').value = fd.slug;
     $<HTMLInputElement>('f-period').value = fd.period ?? '';
     $<HTMLInputElement>('f-state').value = fd.state ?? '';
@@ -814,6 +823,7 @@ export function startWorkspace(init: Init) {
   for (const k of ['line', 'role', 'result'] as const) $(`f-${k}`).addEventListener('input', (e) => { ftexts[lang][k] = (e.target as HTMLInputElement).value; fchanged(); });
   for (const k of ['slug', 'period', 'state', 'link', 'featured'] as const) $(`f-${k}`).addEventListener('input', (e) => { (fd as any)[k] = (e.target as HTMLInputElement).value.trim(); fchanged(); });
   document.querySelectorAll<HTMLButtonElement>('#fdoc [data-kind]').forEach((b) => b.addEventListener('click', () => { fd!.kind = b.dataset.kind as 'project' | 'note'; renderFolderProps(); renderFolderCrumb(); fchanged(); }));
+  $('f-public').addEventListener('click', () => { fd!.private = !fd!.private; renderFolderProps(); fchanged(); });
   $<HTMLInputElement>('f-lang-in').addEventListener('keydown', (e) => {
     const inp = e.target as HTMLInputElement;
     if ((e.key === 'Enter' || e.key === ',') && !e.isComposing) {
@@ -847,13 +857,13 @@ export function startWorkspace(init: Init) {
     setState('저장 중…');
     try {
       const body = {
-        kind: fd.kind, slug: fd.slug, cover: fd.cover, langs: fd.langs, period: fd.period, state: fd.state, link: fd.link, featured: fd.featured,
+        kind: fd.kind, slug: fd.slug, cover: fd.cover, langs: fd.langs, period: fd.period, state: fd.state, link: fd.link, featured: fd.featured, private: fd.private,
         texts: Object.fromEntries(LANGS.map((l) => [l, ftexts[l]]))
       };
       const r = fd.id ? await api<{ id: number; slug: string }>('PUT', `/api/studio/folders/${fd.id}/`, body) : await api<{ id: number; slug: string }>('POST', '/api/studio/folders/', body);
       const isNew = !fd.id;
       fd.id = r.id; fd.slug = r.slug;
-      const entry = { id: r.id, slug: r.slug, kind: fd.kind, ko: ftexts.ko.title || null, ja: ftexts.ja.title || null, posts: rows.filter((x) => x.folder_id === r.id).length };
+      const entry = { id: r.id, slug: r.slug, kind: fd.kind, ko: ftexts.ko.title || null, ja: ftexts.ja.title || null, posts: rows.filter((x) => x.folder_id === r.id).length, private: fd.private ? 1 : 0 };
       const i = folders.findIndex((x) => x.id === r.id);
       if (i >= 0) folders[i] = entry; else folders.push(entry);
       folders.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'project' ? -1 : 1));
@@ -861,7 +871,7 @@ export function startWorkspace(init: Init) {
       open.add(r.id); saveOpen();
       fillFolderSelect(); renderFolderProps(); renderTree(); renderFolderSide(); renderFolderCrumb();
       if (isNew) history.replaceState({ folder: r.id }, '', `/studio/folders/${r.id}/`);
-      setState('저장했습니다 · 사이트에 반영됨');
+      setState(fd.private ? '저장했습니다 · 나만 봄' : '저장했습니다 · 사이트에 반영됨');
       return true;
     } catch (e) {
       setState(`저장 못 함 — ${(e as Error).message}`, 'error');

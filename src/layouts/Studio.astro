@@ -25,6 +25,7 @@ const user = Astro.locals.user;
 <meta name="robots" content="noindex">
 <title>{title} — bbang 글 관리</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 {/* 미리 받는 것은 영문 조각 하나뿐 — 한글 · 일본어는 100개 넘는 조각으로 나뉘어 있어, 화면에 나온 글자의 조각만 그때 받는다 */}
 <Font cssVariable="--font-sans" preload={[{ subset: 'latin', weight: 400 }]} />
 <Font cssVariable="--font-jp" />

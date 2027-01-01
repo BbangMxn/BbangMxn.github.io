@@ -55,6 +55,40 @@ const put = (text: string, caret = text.length) => (view: EditorView, from: numb
   view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + caret }, scrollIntoView: true });
 };
 
+// 설계 문서의 모양: 무엇을 → 왜 → 어떻게 → 실패하면 → 쓰지 않은 방법
+const DESIGN_DOC = `이 문서는 [무엇]의 설계도다. [다루는 것]을 적는다. [이어지는 것]은 [[글 제목]]에 있다.
+
+마지막 확인: [날짜]
+
+## 1. 하는 일
+[맡은 일 한 줄]
+
+## 2. 목표와 비목표
+### 목표
+- [지키는 것]
+
+### 비목표
+- [하지 않는 것]
+
+## 3. 전체 구조
+\`\`\`
+[들어오는 것] ──▶ [하는 일] ──▶ [나가는 것]
+\`\`\`
+
+## 4. 자세한 설계
+[흐름, 주고받는 모양, 상태, 표]
+
+## 5. 실패했을 때
+| 일어난 일 | 하는 일 |
+| --- | --- |
+| [실패] | [처리] |
+
+## 6. 검토한 대안
+| 대안 | 쓰지 않은 이유 |
+| --- | --- |
+| [다른 방법] | [이유] |
+`;
+
 function blocks(opts: EditorOptions): Block[] {
   return [
     { label: '텍스트', keys: 'text plain paragraph 텍스트 본문 일반', hint: '', icon: 'T', turn: 'text' },
@@ -70,6 +104,7 @@ function blocks(opts: EditorOptions): Block[] {
     { label: '콜아웃 · 주의', keys: 'callout warning 콜아웃 주의 경고', hint: '> [!warning]', icon: '!', block: '> [!warning] ' },
     { label: '코드 블록', keys: 'code 코드', hint: '```', icon: '{ }', block: '```\n\n```', caret: 4 },
     { label: '표', keys: 'table 표', hint: 'Tab 으로 칸 이동', icon: '▦', block: '| 항목 | 내용 |\n| --- | --- |\n|  |  |', caret: 2 },
+    { label: '설계 문서 틀', keys: 'template doc design 틀 설계 문서 양식', hint: '제목까지 한 번에', icon: '▤', block: DESIGN_DOC, caret: 0 },
     { label: '구분선', keys: 'hr divider line 구분', hint: '---', icon: '—', block: '---\n' },
     {
       label: '사진', keys: 'image img photo 사진 이미지', hint: '올리기', icon: '▣',

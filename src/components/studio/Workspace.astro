@@ -86,6 +86,7 @@ const init = { posts, folders, post, folder, newFolder: folderId === 'new' ? (As
           <div class="prop"><span class="pk"><Icon name="grid" />종류</span><span class="pv">
             <span class="seg small" role="radiogroup" aria-label="종류"><button type="button" role="radio" data-kind="project">프로젝트</button><button type="button" role="radio" data-kind="note">일반 폴더</button></span>
           </span></div>
+          <div class="prop"><span class="pk"><Icon name="clock" />공개</span><span class="pv"><button type="button" class="chip-toggle" id="f-public" aria-pressed="true"></button><span class="pnote" id="f-public-note"></span></span></div>
           <div class="prop"><span class="pk"><Icon name="external" />주소</span><span class="pv slug"><span class="m">/</span><input id="f-slug" placeholder="비우면 이름으로" spellcheck="false" /></span></div>
           <div class="prop proj"><span class="pk"><Icon name="file" />대표 이미지</span><span class="pv cover">
             <button type="button" class="cover-thumb" id="f-cover" aria-label="대표 이미지 고르기"></button>

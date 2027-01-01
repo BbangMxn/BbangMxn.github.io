@@ -11,11 +11,11 @@ const L = (s: unknown) => langOf(s, Astro.locals.lang);
   <a class="hov row" href={post.url}>
     <span class="m row-date">{numbered ? post.no : fmtDate(post.date)}</span>
     <span class="row-main">
-      <span class="tt row-title" lang={post.textLang}>{post.title}</span>
+      <span class="tt row-title" lang={post.textLang}>{numbered ? post.short : post.title}{post.secret && <span class="secret">{d.secret}</span>}</span>
       {post.description && <span class="row-desc" lang={L(post.description)}>{post.description}</span>}
     </span>
     {showFolder
-      ? <span class="m row-meta" lang={L(post.folder.title)}><span class={`ico ${post.folder.kind}`} aria-hidden="true"></span>{post.folder.title} {post.no}</span>
+      ? <span class="m row-meta" lang={L(post.folder.title)}><span class={`ico ${post.folder.kind}`} aria-hidden="true"></span>{post.folder.title} {!post.numbered && post.no}</span>
       : <span class="m row-meta">{fmtDate(post.date)}</span>}
     <span class="m row-min">{d.min(post.minutes)}</span>
   </a>

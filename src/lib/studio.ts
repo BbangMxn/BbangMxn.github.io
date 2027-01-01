@@ -170,7 +170,7 @@ export async function listPosts() {
 // ── 폴더 · 프로젝트
 export type FolderInput = {
   slug?: string; kind: 'project' | 'note'; cover?: string | null; langs: string[] | string;
-  period?: string; state?: string; link?: string; featured?: number | string | null;
+  period?: string; state?: string; link?: string; featured?: number | string | null; private?: boolean;
   texts: Partial<Record<Lang, { title?: string; line?: string; role?: string; result?: string; intro?: string }>>;
 };
 
@@ -180,20 +180,20 @@ export async function saveFolder(id: number | null, input: FolderInput) {
   const slug = slugOf(input.slug, str(texts[0].t!.title, 120));
   const clash = await env.DB.prepare('SELECT id FROM folders WHERE slug = ?1 AND id != ?2').bind(slug, id ?? 0).first();
   if (clash) throw new Bad('같은 주소(slug)의 폴더가 있습니다');
-  if (['studio', 'api', 'media', 'ja', 'blog', 'projects', 'portfolio', 'tags'].includes(slug)) throw new Bad('이 주소(slug)는 사이트에서 쓰고 있습니다');
+  if (['studio', 'api', 'auth', 'media', 'ja', 'blog', 'projects', 'portfolio', 'tags'].includes(slug)) throw new Bad('이 주소(slug)는 사이트에서 쓰고 있습니다');
   const kind = input.kind === 'project' ? 'project' : 'note';
   const featured = input.featured === '' || input.featured == null ? null : Number(input.featured);
   if (featured != null && !Number.isInteger(featured)) throw new Bad('대표 사례 순서는 숫자');
   const cover = input.cover ? str(input.cover, 300) : null;
-  const vals = [slug, kind, cover, json(list(input.langs, 12)), opt(input.period, 60), opt(input.state, 60), opt(input.link, 300), featured] as const;
+  const vals = [slug, kind, cover, json(list(input.langs, 12)), opt(input.period, 60), opt(input.state, 60), opt(input.link, 300), featured, input.private ? 1 : 0] as const;
 
   let folderId = id;
   const stmts = [];
   if (folderId == null) {
-    const row = await env.DB.prepare(`INSERT INTO folders (slug, kind, cover, langs, period, state, link, featured) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) RETURNING id`).bind(...vals).first<{ id: number }>();
+    const row = await env.DB.prepare(`INSERT INTO folders (slug, kind, cover, langs, period, state, link, featured, private) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) RETURNING id`).bind(...vals).first<{ id: number }>();
     folderId = row!.id;
   } else {
-    stmts.push(env.DB.prepare(`UPDATE folders SET slug = ?1, kind = ?2, cover = ?3, langs = ?4, period = ?5, state = ?6, link = ?7, featured = ?8, updated_at = datetime('now') WHERE id = ?9`).bind(...vals, folderId));
+    stmts.push(env.DB.prepare(`UPDATE folders SET slug = ?1, kind = ?2, cover = ?3, langs = ?4, period = ?5, state = ?6, link = ?7, featured = ?8, private = ?9, updated_at = datetime('now') WHERE id = ?10`).bind(...vals, folderId));
   }
   const keep = texts.map((x) => x.lang);
   stmts.push(env.DB.prepare(`DELETE FROM folder_texts WHERE folder_id = ?1 AND lang NOT IN (${keep.map((l) => `'${l}'`).join(',')})`).bind(folderId));
@@ -217,7 +217,7 @@ export async function getFolder(id: number) {
   if (!f) return null;
   const results = texts.results;
   return {
-    id: f.id, slug: f.slug, kind: f.kind, cover: f.cover, langs: JSON.parse(f.langs) as string[], period: f.period ?? '', state: f.state ?? '', link: f.link ?? '', featured: f.featured ?? '',
+    id: f.id, slug: f.slug, kind: f.kind, cover: f.cover, langs: JSON.parse(f.langs) as string[], period: f.period ?? '', state: f.state ?? '', link: f.link ?? '', featured: f.featured ?? '', private: !!f.private,
     texts: Object.fromEntries(results.map((r: any) => [r.lang, { title: r.title, line: r.line ?? '', role: r.role ?? '', result: r.result ?? '', intro: r.intro_md }])) as FolderInput['texts']
   };
 }
@@ -229,7 +229,7 @@ export async function deleteFolder(id: number) {
 }
 
 export async function listFolders() {
-  const { results } = await env.DB.prepare(`SELECT f.id, f.slug, f.kind, f.featured,
+  const { results } = await env.DB.prepare(`SELECT f.id, f.slug, f.kind, f.featured, f.private,
       (SELECT title FROM folder_texts WHERE folder_id = f.id AND lang = 'ko') AS ko,
       (SELECT title FROM folder_texts WHERE folder_id = f.id AND lang = 'ja') AS ja,
       (SELECT COUNT(*) FROM posts WHERE folder_id = f.id) AS posts

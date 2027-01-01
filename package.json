@@ -12,7 +12,8 @@
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
     "import:local": "node scripts/import-vault.mjs --local",
     "import:remote": "node scripts/import-vault.mjs --remote",
-    "check": "astro check"
+    "check": "astro check",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.10",

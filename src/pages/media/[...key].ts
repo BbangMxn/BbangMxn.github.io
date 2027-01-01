@@ -1,10 +1,13 @@
 // R2 파일 보내기: /media/<key>  (사진 · 첨부)
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
+import { isPublicMedia } from '../../lib/vault';
 
-export const GET: APIRoute = async ({ params, request }) => {
+export const GET: APIRoute = async ({ params, request, locals }) => {
   const key = decodeURIComponent(params.key ?? '').replace(/\/$/, '');
   if (!key || key.includes('..')) return new Response('없음', { status: 404 });
+  // 비공개 글 · 폴더의 사진은 주소를 알아도 주인만 (없는 파일과 같은 답)
+  if (!locals.user && !(await isPublicMedia(key))) return new Response('없음', { status: 404 });
   const obj = await env.MEDIA.get(key, { onlyIf: request.headers, range: request.headers });
   if (!obj) return new Response('없음', { status: 404 });
   const headers = new Headers();

@@ -14,7 +14,7 @@ const last = posts.at(-1);
   <span class="card-body">
     <span style="display: flex; align-items: center; gap: 8px">
       <span class="ico project" aria-hidden="true"></span>
-      <span class="tt" style="font-weight: 600; font-size: 17px; color: var(--h)" lang={L(f.title)}>{f.title}</span>
+      <span class="tt" style="font-weight: 600; font-size: 17px; color: var(--h)" lang={L(f.title)}>{f.title}</span>{f.secret && <span class="secret">{d.secret}</span>}
     </span>
     {f.data.line && <span style="font-size: 14px; color: var(--sec); line-height: 1.6" lang={L(f.data.line)}>{f.data.line}</span>}
     <span class="m" style="border-top: 1px solid var(--rule); padding-top: 8px; margin-top: auto">{[f.data.state, d.postsN(posts.length), last ? d.recent(fmtDate(last.date)) : ''].filter(Boolean).join(' · ')}</span>

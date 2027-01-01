@@ -15,5 +15,6 @@ declare namespace Cloudflare {
   interface Env {
     GITHUB_CLIENT_SECRET: string;
     SESSION_SECRET: string;
+    PRIVATE_SITE?: string;                          // '1' 이면 블로그 전체가 비공개
   }
 }

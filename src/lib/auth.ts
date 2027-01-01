@@ -1,7 +1,8 @@
 // GitHub 로그인 — 허락한 GitHub 계정(ALLOWED_GITHUB)만 글 관리에 들어옴
-// 흐름: /auth/login → GitHub 로그인 · 허락 → /auth/callback → 서명한 쿠키(7일) → /studio
+// 흐름: /auth/login → GitHub 로그인 · 허락 → /auth/callback → 서명한 쿠키(7일) → 보던 곳 (없으면 /studio)
 // 필요한 값 (wrangler): GITHUB_CLIENT_ID · ALLOWED_GITHUB (vars), GITHUB_CLIENT_SECRET · SESSION_SECRET (secret)
 import { env } from 'cloudflare:workers';
+import { safeNext } from './access.mjs';
 
 export const COOKIE = 'bb_session';
 const STATE = 'bb_oauth';
@@ -88,5 +89,4 @@ export function logout() {
   return new Response(null, { status: 302, headers });
 }
 
-const safeNext = (n: string | null) => (n && /^\/studio(\/|$)/.test(n) ? n : '/studio/');
 const deny = (msg: string) => new Response(msg, { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });

@@ -26,6 +26,8 @@
     // 비밀값 GITHUB_CLIENT_SECRET · SESSION_SECRET 은 wrangler secret put 으로 (여기에 쓰지 않음)
     "GITHUB_CLIENT_ID": "Ov23li0C7hNRrFjUOoOp",
     "ALLOWED_GITHUB": "BbangMxn",
-    "SITE_URL": "https://blog.bbangmxn.com"
+    "SITE_URL": "https://blog.bbangmxn.com",
+    // "1" 로 바꾸면 블로그 전체가 로그인해야 열림 (혼자 쓰는 노트)
+    "PRIVATE_SITE": "0"
   }
 }

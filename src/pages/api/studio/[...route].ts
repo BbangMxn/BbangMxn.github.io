@@ -63,7 +63,7 @@ export const ALL: APIRoute = async ({ request, params, url }) => {
       }
       case 'POST preview': {
         const { md, folder } = await body();
-        const [r, v] = await Promise.all([S.preview(md, folder), loadVault('ko')]);
+        const [r, v] = await Promise.all([S.preview(md, folder), loadVault('ko', true)]);
         return send({ html: v.resolve(r.html) });   // [[글 링크]] 도 사이트처럼 연결
       }
       default: return send({ error: '없는 요청' }, 404);
