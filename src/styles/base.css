@@ -80,17 +80,6 @@ h1 { letter-spacing: -.02em; }
 
 /* 이미지 자리 */
 .ph { background: var(--s2); display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: var(--r-in); }
-/* 이미지가 없는 자리(만든 표지 · 사진 없는 프로필): 장비 패널의 타공판처럼 점을 깔고, 글자가 있는 왼쪽으로 갈수록 옅어짐 */
-.dots { position: relative; isolation: isolate; }
-.dots::before {
-  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background-image: radial-gradient(circle, var(--btn) 1px, transparent 1.6px);
-  background-size: 14px 14px; background-position: right 7px bottom 7px;
-  opacity: .5;
-  -webkit-mask-image: linear-gradient(to left, #000, transparent 72%);
-  mask-image: linear-gradient(to left, #000, transparent 72%);
-}
-
 /* 떠오르는 것(메뉴 · 선택 도구 · 자동 완성): 누른 자리에서 살짝 올라오며 나타남 */
 @keyframes pop-in { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .key:active { transform: none; } }

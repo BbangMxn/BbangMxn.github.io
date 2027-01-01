@@ -7,7 +7,7 @@ const { post, showFolder = true, numbered = false } = Astro.props;
 const d = t(Astro.locals.lang);
 const L = (s: unknown) => langOf(s, Astro.locals.lang);
 ---
-<li data-folder={post.folder.slug} data-find={[post.title, post.description, post.folder.title, ...post.tags].filter(Boolean).join(' ').toLowerCase()}>
+<li class:list={{ chap: numbered && post.chapter, sub: numbered && post.depth > 0 }} data-folder={post.folder.slug} data-find={[post.title, post.description, post.folder.title, ...post.tags].filter(Boolean).join(' ').toLowerCase()}>
   <a class="hov row" href={post.url}>
     <span class="m row-date">{numbered ? post.no : fmtDate(post.date)}</span>
     <span class="row-main">
@@ -31,11 +31,16 @@ const L = (s: unknown) => langOf(s, Astro.locals.lang);
   .row-meta { display: inline-flex; align-items: center; gap: 8px; }
   .row-min { min-width: 36px; text-align: right; }
   .row-title { font-size: var(--fs-body); }
+  /* 번호가 있는 폴더: 장이 바뀌는 곳에 굵은 선, 딸린 글은 한 칸 들여씀 */
+  .list > li.chap { border-top: 2px solid var(--btn); margin-top: -1px; }
+  .list > li.sub .row-main { padding-left: 20px; }
+  .list > li.sub .row-title { font-weight: 400; }
   @media (max-width: 560px) {
     .row { gap: 2px 12px; padding: 12px; }
     .row-date { width: auto; order: -1; }
     .row-main { flex-basis: 100%; order: 0; }
     .row-meta { order: 1; }
     .row-min { order: 2; width: auto; margin-left: auto; }
+    .list > li.sub .row-main { padding-left: 0; }
   }
 </style>

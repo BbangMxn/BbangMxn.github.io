@@ -20,7 +20,8 @@ export function compareParts(a, b) {
  * @template T
  * @param {T[]} items
  * @param {(item: T) => { title: string, date: string | number, id: number }} key
- * @returns {{ item: T, no: string, title: string, numbered: boolean }[]} 읽는 순서. title 은 번호를 뺀 제목
+ * @returns {{ item: T, no: string, title: string, numbered: boolean, depth: number, chapter: boolean }[]}
+ *   읽는 순서. title 은 번호를 뺀 제목, depth 는 위에 있는 상위 글의 수(04 아래 04.1 은 1), chapter 는 첫 번호가 바뀌는 자리
  */
 export function inReadingOrder(items, key) {
   const rows = items.map((item) => { const k = key(item); return { item, k, doc: docNumber(k.title) }; })
@@ -33,7 +34,11 @@ export function inReadingOrder(items, key) {
     for (const r of rows) r.parts = last = r.doc?.parts ?? last;
     rows.sort((a, b) => compareParts(a.parts, b.parts) || Number(!a.doc) - Number(!b.doc));
   }
-  return rows.map((r, i) => numbered && r.doc
-    ? { item: r.item, no: r.doc.no, title: r.doc.rest, numbered }
-    : { item: r.item, no: numbered ? '' : '#' + String(i + 1).padStart(2, '0'), title: r.k.title, numbered });
+  if (!numbered) return rows.map((r, i) => ({ item: r.item, no: '#' + String(i + 1).padStart(2, '0'), title: r.k.title, numbered, depth: 0, chapter: false }));
+  const have = new Set(rows.filter((r) => r.doc).map((r) => r.parts.join('.')));
+  return rows.map((r, i) => ({
+    item: r.item, no: r.doc?.no ?? '', title: r.doc?.rest ?? r.k.title, numbered,
+    depth: r.doc ? r.parts.filter((_, n) => n > 0 && have.has(r.parts.slice(0, n).join('.'))).length : 0,
+    chapter: i > 0 && r.parts[0] !== rows[i - 1].parts[0]
+  }));
 }

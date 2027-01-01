@@ -1,0 +1,62 @@
+---
+// 글을 읽는 동안의 왼쪽 칸: 같은 폴더의 글 목록. 넓은 화면은 늘 펼침, 좁은 화면은 접힌 한 줄
+import { t } from '../lib/i18n';
+import type { Post } from '../lib/vault';
+interface Props { post: Post; series: Post[] }
+const { post, series } = Astro.props;
+const lang = Astro.locals.lang;
+const d = t(lang);
+---
+<details class="mod sn" id="series" open>
+  <summary><span class="sn-title" lang={post.textLang}>{post.folder.title}</span><span class="m">{d.nPosts(series.length)}</span></summary>
+  <nav aria-label={d.folderPosts(post.folder.title)} class="sn-body" id="series-body">
+    <a class="sn-home" href={post.folder.url}>{d.seriesHome}</a>
+    <ol>
+      {series.map((p) => (
+        <li class:list={{ chap: p.chapter }} style={p.depth ? `--d: ${p.depth}` : undefined}>
+          <a href={p.url} aria-current={p === post ? 'page' : undefined}><span class="m sn-no">{p.no}</span><span lang={p.textLang}>{p.short}{p.secret && <span class="secret" lang={lang}>{d.secret}</span>}</span></a>
+        </li>
+      ))}
+    </ol>
+  </nav>
+</details>
+<script is:inline>
+  // 그리기 전에: 좁은 화면은 접고, 넓은 화면은 지금 글이 보이는 곳까지 목록을 내림
+  (() => {
+    const box = document.getElementById('series'), body = document.getElementById('series-body');
+    const mq = matchMedia('(max-width: 900px)');
+    const show = () => {
+      const cur = body.querySelector('[aria-current]');
+      if (cur) body.scrollTop += cur.getBoundingClientRect().top - body.getBoundingClientRect().top - body.clientHeight / 3;
+    };
+    const fit = () => { box.open = !mq.matches; show(); };
+    fit();
+    mq.addEventListener('change', fit);
+    box.addEventListener('toggle', show);
+  })();
+</script>
+
+<style>
+  .sn { position: sticky; top: calc(var(--header-h) + var(--page) + var(--gap)); display: flex; flex-direction: column; }
+  summary { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: var(--pad-y) var(--pad-x) 10px; list-style: none; pointer-events: none; }
+  summary::-webkit-details-marker { display: none; }
+  .sn-title { font-weight: 600; color: var(--h); font-size: var(--fs-section); overflow: hidden; text-overflow: ellipsis; }
+  .sn-body { overflow: auto; overscroll-behavior: contain; max-height: calc(100dvh - var(--header-h) - var(--page) * 2 - 80px); padding: 0 calc(var(--pad-x) - 10px) var(--pad-y); }
+  .sn-home { display: block; padding: 4px 10px 8px; font-size: 14px; color: var(--mute); }
+  ol { list-style: none; margin: 0; padding: 0; }
+  li a { display: grid; grid-template-columns: 44px minmax(0, 1fr); padding: 5px 10px; font-size: 15px; line-height: 1.5; color: var(--sec); }
+  li a:hover { color: var(--h); background: var(--s3); }
+  li a[aria-current] { color: var(--h); font-weight: 600; background: var(--s2); }
+  li a[aria-current] .sn-no { color: var(--acc); }
+  li.chap + li, li + li.chap { margin-top: 0; }
+  li + li.chap { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule); }
+  @media (max-width: 900px) {
+    .sn { position: static; }
+    summary { pointer-events: auto; cursor: pointer; align-items: center; min-height: 46px; padding: 0 var(--pad-x); }
+    summary::after { content: '＋'; color: var(--sec); }
+    .sn[open] summary::after { content: '－'; }
+    .sn-title { font-size: 15px; margin-right: auto; white-space: nowrap; }
+    .sn-body { max-height: 60dvh; }
+    li a { padding-block: 9px; }
+  }
+</style>

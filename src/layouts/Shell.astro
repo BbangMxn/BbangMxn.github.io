@@ -76,8 +76,8 @@ const owner = profile.name ?? 'bbang';
     <nav aria-label={d.menu} class="menu">
       {items.map((i) => <a class="key" href={i.href} aria-current={nav === i.key ? 'page' : undefined}>{i.label}</a>)}
     </nav>
-    <a class="key lang-key" href={path(rest, switchTo)} hreflang={switchTo} lang={switchTo}>{LANG_NAME[switchTo]}</a>
-    <button type="button" class="key icon-key" id="theme" aria-label={d.themeLabel}>
+    <a class="key lang-key" href={path(rest, switchTo)} hreflang={switchTo} lang={switchTo} aria-label={LANG_NAME[switchTo]}><span class="key-text">{LANG_NAME[switchTo]}</span><span class="key-short" aria-hidden="true">{switchTo === 'ja' ? '日' : '한'}</span></a>
+    <button type="button" class="key icon-key" data-theme-toggle aria-label={d.themeLabel}>
       <span data-when="dark"><Icon name="sun" /><span class="key-text">{d.toLight}</span></span>
       <span data-when="light"><Icon name="moon" /><span class="key-text">{d.toDark}</span></span>
     </button>
@@ -95,7 +95,7 @@ const owner = profile.name ?? 'bbang';
   )}
 
   <div class="shell">
-    <aside class="side" aria-label={d.profile}><Profile compact={nav !== 'portfolio'} /><div class="mod side-fill" aria-hidden="true"></div></aside>
+    <aside class:list={['side', { 'side-wide': !Astro.slots.has('side') && nav !== 'home' && nav !== 'portfolio' }]} aria-label={Astro.slots.has('side') ? undefined : d.profile}><slot name="side"><Profile compact={nav !== 'portfolio'} /></slot><div class="mod side-fill" aria-hidden="true"></div></aside>
     <main id="main" class="stack main" tabindex="-1"><slot /></main>
   </div>
 
@@ -105,6 +105,7 @@ const owner = profile.name ?? 'bbang';
       <a class="m" href={path('/', lang)}>{d.home}</a>
       {items.map((i) => <a class="m" href={i.href}>{i.label}</a>)}
       <a class="m" href={path('/rss.xml', lang)}><Icon name="rss" size={14} />RSS</a>
+      <button type="button" class="m foot-theme" data-theme-toggle aria-label={d.themeLabel}><span data-when="dark"><Icon name="sun" size={14} />{d.toLight}</span><span data-when="light"><Icon name="moon" size={14} />{d.toDark}</span></button>
     </nav>
   </footer>
 </div>
@@ -115,11 +116,11 @@ const owner = profile.name ?? 'bbang';
   import { parseYM, careerFactLabel, durationLabel } from '../lib/period';
   const pageLang = document.documentElement.lang === 'ja' ? 'ja' : 'ko';
   const root = document.documentElement;
-  document.getElementById('theme')?.addEventListener('click', () => {
+  document.querySelectorAll('[data-theme-toggle]').forEach((b) => b.addEventListener('click', () => {
     const next = root.dataset.theme === 'light' ? 'dark' : 'light';
     root.dataset.theme = next;
     localStorage.setItem('theme', next);
-  });
+  }));
 
   // 맨 위로 버튼 · 읽은 만큼 선
   const toTop = document.getElementById('to-top')!;
@@ -178,8 +179,9 @@ const owner = profile.name ?? 'bbang';
   .menu { display: flex; gap: var(--gap); }
   .icon-key { padding: 0 12px; }
   .lang-key { padding: 0 14px; font-size: 14px; }
-  .icon-key > span { display: none; align-items: center; gap: 8px; }
-  [data-theme='dark'] .icon-key [data-when='dark'], [data-theme='light'] .icon-key [data-when='light'] { display: inline-flex; }
+  .key-short { display: none; }
+  .icon-key > span, .foot-theme > span { display: none; align-items: center; gap: 8px; }
+  [data-theme='dark'] .icon-key [data-when='dark'], [data-theme='light'] .icon-key [data-when='light'], [data-theme='dark'] .foot-theme [data-when='dark'], [data-theme='light'] .foot-theme [data-when='light'] { display: inline-flex; }
   .progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; overflow: hidden; }
   .progress > span { display: block; height: 100%; background: var(--acc); transform-origin: 0 50%; transform: scaleX(0); }
 
@@ -201,6 +203,7 @@ const owner = profile.name ?? 'bbang';
   .foot-nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 18px; }
   .foot-nav a { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); min-height: 28px; }
   .foot-nav a:hover { color: var(--acc); }
+  .foot-theme { display: none; padding: 0; border: 0; background: none; min-height: 28px; }
 
   .to-top { position: fixed; right: 16px; bottom: 16px; z-index: 15; width: 46px; height: 46px; padding: 0; background: var(--mod); box-shadow: 0 4px 16px var(--shadow); }
   .to-top .up { transform: rotate(90deg); }
@@ -208,15 +211,24 @@ const owner = profile.name ?? 'bbang';
 
   @media (max-width: 900px) {
     .shell { grid-template-columns: minmax(0, 1fr); }
-    .side-fill { display: none; }
+    .side-fill, .side-wide { display: none; }   /* 좁은 화면의 프로필은 홈과 포트폴리오에만 */
   }
   @media (max-width: 640px) {
-    :root { --header-h: 102px; }
-    .top { flex-wrap: wrap; padding: 8px 10px; }
-    .key-text { display: none; }
-    .menu { order: 3; width: 100%; }
-    .menu .key { flex: 1; padding: 0 8px; }
+    /* 한 줄 헤더: 로고 · 메뉴 · 언어. 밝기 단추는 맨 아래로 */
+    :root { --header-h: 52px; }
+    .top { padding: 6px 8px 6px 10px; gap: 4px; }
+    .key-text, .logo-name, .icon-key { display: none; }
+    .key-short { display: inline; }
+    .menu { min-width: 0; overflow-x: auto; scrollbar-width: none; gap: 2px; }
+    .menu .key { padding: 0 10px; font-size: 14px; border-color: transparent; white-space: nowrap; }
+    :lang(ja) .menu .key { padding: 0 7px; font-size: 13px; letter-spacing: -.02em; }
+    .lang-key { width: 40px; flex: none; padding: 0; }
+    .foot-theme { display: inline-flex; }
     .foot-nav { margin-left: 0; width: 100%; }
+  }
+  @media (max-width: 359px) {
+    .menu .key { padding: 0 7px; font-size: 13px; }
+    :lang(ja) .menu .key { padding: 0 3px; font-size: 11.5px; }
   }
 </style>
 </body>

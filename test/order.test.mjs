@@ -32,3 +32,10 @@ test('번호가 절반이 안 되면 지금처럼 날짜 순서다', () => {
   const r = inReadingOrder(list, key);
   assert.deepEqual(r.map((x) => [x.no, x.title]), [['#01', '첫째'], ['#02', '1. 둘째'], ['#03', '셋째']]);
 });
+
+test('딸린 글은 상위 글이 있을 때만 들여쓰고, 첫 번호가 바뀌면 새 장이다', () => {
+  const list = ['04. 데이터', '04.1 가', '05.1 나', '05.1.1 다', '05.1.2 라', '10.1 마'].map((title, i) => ({ id: i + 1, title, date: '2027-01-01' }));
+  assert.deepEqual(inReadingOrder(list, key).map((r) => [r.no, r.depth, r.chapter]), [
+    ['04', 0, false], ['04.1', 1, false], ['05.1', 0, true], ['05.1.1', 1, false], ['05.1.2', 1, false], ['10.1', 0, true]
+  ]);
+});

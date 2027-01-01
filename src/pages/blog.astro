@@ -14,7 +14,7 @@ const tags = Object.entries(posts.flatMap((p) => p.tags).reduce<Record<string, n
 ---
 <Shell title={d.blog} nav="blog" description={d.siteDesc}>
   <section class="mod" style="padding: var(--pad-y) var(--pad-x)">
-    <SectionHead as="h1" no="01" title={d.allPosts} id="list-title">
+    <SectionHead as="h1" title={d.allPosts} id="list-title">
       <Fragment slot="meta"><span id="count">{posts.length}</span>{lang === 'ja' ? '件' : '편'} · {d.newestFirst}</Fragment>
     </SectionHead>
     <span id="words" hidden data-all={d.allPosts} data-found={d.foundPosts} data-folder={d.folderPosts('{f}')}></span>
@@ -40,7 +40,7 @@ const tags = Object.entries(posts.flatMap((p) => p.tags).reduce<Record<string, n
 
   {tags.length > 0 && (
     <section class="mod pad">
-      <SectionHead no="02" title={d.tags} meta={d.nTags(tags.length)} />
+      <SectionHead title={d.tags} meta={d.nTags(tags.length)} />
       <p style="margin: 0; display: flex; flex-wrap: wrap; gap: 6px">
         {tags.map(([t, n]) => <a class="chip" href={path(`/tags/${encodeURIComponent(t)}/`, lang)}>#{t} <span class="m">{n}</span></a>)}
       </p>

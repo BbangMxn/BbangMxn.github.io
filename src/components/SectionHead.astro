@@ -1,12 +1,13 @@
 ---
-// 구역 제목 — 모든 화면에서 같은 모양: [번호] 제목 ……… 보조 설명
-// no: 한 화면에 구역이 여럿일 때만 ('01'). meta는 문자열 또는 slot="meta"
+import Cuts from './Cuts.astro';
+// 구역 제목 — 모든 화면에서 같은 모양: 칼집 · 제목 ……… 보조 설명
+// no: 글 관리처럼 차례로 채우는 화면만 ('01'). meta는 문자열 또는 slot="meta"
 interface Props { title: string; no?: string; meta?: string; as?: 'h1' | 'h2'; id?: string }
 const { title, no, meta, as: H = 'h2', id } = Astro.props;
 ---
 <div class="sec-head">
   <H class="sec-title">
-    {no && <span class="num" aria-hidden="true">{no}</span>}
+    {no ? <span class="num" aria-hidden="true">{no}</span> : <Cuts />}
     <span id={id}>{title}</span>
   </H>
   {(meta || Astro.slots.has('meta')) && <span class="m sec-meta"><slot name="meta">{meta}</slot></span>}

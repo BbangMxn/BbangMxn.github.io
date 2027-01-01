@@ -1,7 +1,7 @@
 ---
-// 글 읽기: 경로 · 속성 · 본문 · 같은 폴더 글 · 이전/다음
+// 글 읽기: 왼쪽 같은 폴더의 글 · 본문 · 오른쪽 목차 · 이전/다음
 import Shell from '../../layouts/Shell.astro';
-import SectionHead from '../../components/SectionHead.astro';
+import SeriesNav from '../../components/SeriesNav.astro';
 import { fmtDate, postBody } from '../../lib/vault';
 import { t, path } from '../../lib/i18n';
 const lang = Astro.locals.lang;
@@ -19,29 +19,38 @@ const toc = (body?.headings ?? []).filter((h) => h.depth <= 3);
 const bodyLang = body?.lang ?? lang;
 ---
 <Shell title={post.title} nav={post.folder.kind === 'project' ? 'projects' : 'blog'} description={post.description} progress>
+  {series.length > 1 && <SeriesNav slot="side" post={post} series={series} />}
   <p class="m crumbs">{post.folder.kind === 'project' ? <a href={path('/projects/', lang)}>{d.projects}</a> : <a href={path('/blog/', lang)}>{d.blog}</a>}<span>/</span><a href={post.folder.url}>{post.folder.title}</a><span>/</span><span style="color: var(--h)">{post.no || post.title}</span></p>
 
   <article class="mod post" lang={bodyLang}>
    <div class="post-grid">
     <header class="post-head">
     {bodyLang !== lang && <p class="fallback" lang={lang}>{bodyLang === 'ko' ? d.fallback : d.fallbackJa}</p>}
-    <p class="m" style="margin: 0 0 8px; display: flex; align-items: center; gap: 8px"><span class={`ico ${post.folder.kind}`} aria-hidden="true"></span>{post.folder.title} {!post.numbered && post.no}</p>
     {post.secret && <p class="fallback" lang={lang}>{d.secretNote}</p>}
     <h1 class="post-title">{post.title}</h1>
-    <dl class="props" lang={lang}>
-      <div><dt class="m">{d.written}</dt><dd class="m" style="color: var(--h)"><time datetime={post.date.toISOString().slice(0, 10)}>{fmtDate(post.date)}</time></dd></div>
-      <div><dt class="m">{d.folder}</dt><dd><a href={post.folder.url}>{post.folder.title}</a></dd></div>
-      {post.tags.length > 0 && <div><dt class="m">{d.tags}</dt><dd>{post.tags.map((tag) => <a href={path(`/tags/${encodeURIComponent(tag)}/`, lang)} style="color: var(--sec); margin-right: 8px">#{tag}</a>)}</dd></div>}
-      <div><dt class="m">{d.readTime}</dt><dd class="m">{d.min(post.minutes)}</dd></div>
-      {v.owner && <div><dt class="m">{d.studio}</dt><dd><a href={`/studio/post/${post.id}/`}>{d.edit}</a></dd></div>}
-    </dl>
+    <p class="m props" lang={lang}>
+      <time datetime={post.date.toISOString().slice(0, 10)}>{fmtDate(post.date)}</time>
+      <span>{d.minRead(post.minutes)}</span>
+      {post.tags.map((tag) => <a href={path(`/tags/${encodeURIComponent(tag)}/`, lang)}>#{tag}</a>)}
+      {v.owner && <a href={`/studio/post/${post.id}/`}>{d.edit}</a>}
+    </p>
     </header>
     {toc.length > 2 && (
-      <nav aria-label={d.toc} class="toc">
-        <p class="m" style="margin: 0 0 6px" lang={lang}>{d.toc}</p>
-        <ol>{toc.map((h) => <li style={`padding-left: ${(h.depth - 2) * 14}px`}><a href={`#${h.slug}`}>{h.text}</a></li>)}</ol>
-      </nav>
+      <details class="toc" id="toc" open>
+        <summary class="m" lang={lang}>{d.toc}</summary>
+        <nav aria-label={d.toc}><ol>{toc.map((h) => <li style={`padding-left: ${(h.depth - 2) * 14}px`}><a href={`#${h.slug}`}>{h.text}</a></li>)}</ol></nav>
+      </details>
     )}
+    {toc.length > 2 && <script is:inline>
+      // 목차: 오른쪽에 자리가 있으면 펼치고, 없으면 접고 시작
+      (() => {
+        const toc = document.getElementById('toc'), card = toc.closest('.post');
+        let wide;
+        const fit = () => { const w = card.clientWidth >= 920; if (w !== wide) toc.open = wide = w; };
+        fit();
+        new ResizeObserver(fit).observe(card);
+      })();
+    </script>}
     <div class="prose" id="prose" set:html={html} data-copy={d.copy} data-copied={d.copied} data-copy-fail={d.copyFail} />
    </div>
   </article>
@@ -50,17 +59,6 @@ const bodyLang = body?.lang ?? lang;
     {prev ? <a class="mod hov" href={prev.url}><span class="m" style="display: block">{d.prev}</span><span class="tt">{prev.title}</span></a> : <span class="mod off"><span class="m" style="display: block">{d.prev}</span>{d.none}</span>}
     {next ? <a class="mod hov" href={next.url} style="text-align: right"><span class="m" style="display: block">{d.next}</span><span class="tt">{next.title}</span></a> : <span class="mod off" style="text-align: right"><span class="m" style="display: block">{d.next}</span>{d.none}</span>}
   </nav>
-
-  <section class="mod" style="padding: var(--pad-y) var(--pad-x)">
-    <SectionHead title={d.folderPosts(post.folder.title)} meta={`${d.nPosts(series.length)} · ${post.numbered ? d.byNumber : d.oldestFirst}`} />
-    <ol class="list">
-      {series.map((p) => (
-        <li><a class="series-row" href={p.url} aria-current={p === post ? 'page' : undefined}>
-          <span class="m" style="width: 48px; flex: none">{p.no}</span><span style="flex: 1" lang={p.textLang}>{p.short}{p.secret && <span class="secret" lang={lang}>{d.secret}</span>}</span><span class="m">{fmtDate(p.date)}</span>
-        </a></li>
-      ))}
-    </ol>
-  </section>
 </Shell>
 
 <script>
@@ -112,32 +110,35 @@ const bodyLang = body?.lang ?? lang;
   .fallback { margin: 0 0 16px; padding: 10px 14px; background: var(--s1); color: var(--sec); font-size: 14px; }
   .post { container-type: inline-size; padding: clamp(20px, 3vw, 36px) clamp(18px, 3.5vw, 44px) 48px; }
   .post-grid { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); }
-  /* 글 칸이 넓으면 목차를 오른쪽에 고정 */
-  @container (min-width: 920px) {
-    .post-grid { max-width: 1000px; grid-template-columns: minmax(0, 720px) 180px; grid-template-areas: 'head toc' 'body toc'; column-gap: 36px; justify-content: center; }
-    .post-head { grid-area: head; }
-    .prose { grid-area: body; }
-    .post-grid > .toc { grid-area: toc; align-self: start; position: sticky; top: calc(var(--header-h) + 24px); margin: 0; background: transparent; padding: 0 0 0 16px; border-left: 1px solid var(--rule); max-height: calc(100dvh - var(--header-h) - 48px); overflow: auto; }
-  }
-  .post-title { margin: 0 0 18px; font-size: var(--fs-display); line-height: 1.3; }
-  .props { margin: 0 0 28px; border-top: 1px solid var(--rule); font-size: 15px; }
-  .props > div { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--rule); }
-  .props dd { margin: 0; }
+  .post-title { margin: 0 0 12px; font-size: var(--fs-display); line-height: 1.3; }
+  .props { margin: 0 0 28px; padding-bottom: 14px; border-bottom: 1px solid var(--rule); display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; }
+  .props a { color: var(--sec); }
+  .props a:hover { color: var(--acc); }
   .toc { background: var(--s1); border-radius: var(--r-in); padding: 12px 16px; margin: 0 0 24px; font-size: 15px; }
+  .toc summary { display: flex; justify-content: space-between; cursor: pointer; list-style: none; font-size: 14px; color: var(--sec); }
+  .toc summary::-webkit-details-marker { display: none; }
+  .toc summary::after { content: '＋'; }
+  .toc[open] summary::after { content: '－'; }
+  .toc[open] summary { margin-bottom: 6px; }
   .toc ol { list-style: none; margin: 0; padding: 0; }
   .toc li { padding-block: 3px; }
   .toc a { color: var(--sec); display: block; line-height: 1.45; }
   .toc a:hover { color: var(--h); }
   .toc a[aria-current] { color: var(--acc); font-weight: 500; }
-  .series-row { display: flex; gap: 16px; padding: 10px 12px; align-items: baseline; font-size: 15px; }
-  .series-row:hover { background: var(--s1); }
-  .series-row[aria-current='page'] { background: var(--s2); box-shadow: inset 3px 0 0 var(--acc); }
   .pn { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
   .pn > * { padding: 16px 20px; font-size: 16px; color: var(--h); }
   .pn .off { opacity: .45; }
   @media (max-width: 560px) {
     .pn { grid-template-columns: 1fr; }
     .pn > a[style] { text-align: left !important; }
-    .props > div { grid-template-columns: 76px 1fr; }
+  }
+  /* 글 칸이 넓으면 목차를 오른쪽에 고정 */
+  @container (min-width: 920px) {
+    .post-grid { max-width: 1000px; grid-template-columns: minmax(0, 720px) 180px; grid-template-areas: 'head toc' 'body toc'; column-gap: 36px; justify-content: center; }
+    .post-head { grid-area: head; }
+    .prose { grid-area: body; }
+    .toc summary { pointer-events: none; color: var(--mute); font-size: 13px; }
+    .toc summary::after { display: none; }
+    .post-grid > .toc { grid-area: toc; align-self: start; position: sticky; top: calc(var(--header-h) + 24px); margin: 0; background: transparent; padding: 0 0 0 16px; border-left: 1px solid var(--rule); max-height: calc(100dvh - var(--header-h) - 48px); overflow: auto; }
   }
 </style>

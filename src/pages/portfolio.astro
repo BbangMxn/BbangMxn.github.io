@@ -16,7 +16,7 @@ const items = v.career;
 ---
 <Shell title={d.portfolio} nav="portfolio" description={v.profile.headline}>
   <section class="mod" style="padding: var(--pad-y) var(--pad-x)">
-    <SectionHead as="h1" no="01" title={d.cases} meta={d.casesMeta} />
+    <SectionHead as="h1" title={d.cases} meta={d.casesMeta} />
     <div class="stack">
       {cases.map(({ f, n }) => (
         <a class="hov case inner" href={f.url}>
@@ -39,7 +39,7 @@ const items = v.career;
 
   {items.length > 0 && (
     <section class="mod" style="padding: var(--pad-y) var(--pad-x)">
-      <SectionHead no="02" title={d.career} meta={d.careerMeta} />
+      <SectionHead title={d.career} meta={d.careerMeta} />
       <ol style="list-style: none; margin: 0; padding: 0">
         {items.map((k) => (
           <li class="career">
@@ -56,7 +56,7 @@ const items = v.career;
 
   {skills.length > 0 && (
     <section class="mod" style="padding: var(--pad-y) var(--pad-x)">
-      <SectionHead no="03" title={d.skills} meta={d.skillsMeta} />
+      <SectionHead title={d.skills} meta={d.skillsMeta} />
       <p style="margin: 0; display: flex; flex-wrap: wrap; gap: 6px">{skills.map((s) => <span class={s.main ? 'chip main' : 'chip sub'}>{s.name}</span>)}</p>
     </section>
   )}

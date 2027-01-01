@@ -1,11 +1,11 @@
 ---
-// 홈: 01 최신 글 · 02 최근 글(나머지는 블로그에서) · 03 프로젝트
+// 홈: 최신 글 · 최근 글(나머지는 블로그에서) · 프로젝트
 import Shell from '../layouts/Shell.astro';
 import PostRow from '../components/PostRow.astro';
 import ProjectCard from '../components/ProjectCard.astro';
 import SectionHead from '../components/SectionHead.astro';
 import Cover from '../components/Cover.astro';
-import Icon from '../components/Icon.astro';
+import Cuts from '../components/Cuts.astro';
 import { fmtDate } from '../lib/vault';
 import { t, path, langOf } from '../lib/i18n';
 const lang = Astro.locals.lang;
@@ -13,19 +13,18 @@ const d = t(lang);
 const v = await Astro.locals.vault();
 const posts = v.allPosts();
 const top = posts[0];
-const recent = posts.slice(1, 6);
+// 한 폴더에 몰아 쓴 날에도 다른 글이 보이게: 폴더마다 두 편까지
+const seen = new Map<number, number>();
+const recent = posts.slice(1).filter((p) => { const k = (seen.get(p.folder.id) ?? 0) + 1; seen.set(p.folder.id, k); return k <= 2; }).slice(0, 6);
 const allProjects = v.projects();
 const projects = allProjects.slice(0, 3).map((f) => ({ f, posts: v.postsIn(f) }));
-// 구역 번호는 있는 구역만 차례로
-let n = top ? 1 : 0;
-const no = () => String(++n).padStart(2, '0');
 ---
 <Shell title="bbang" nav="home" description={v.profile.headline ?? d.siteDesc}>
   {top && (
     <a class="mod hov latest" href={top.url}>
       <Cover folder={top.folder} class="latest-cover" eager />
       <span class="latest-body">
-        <span class="eyebrow"><span class="num">01</span>{d.latest}<span style="margin-left: auto">{fmtDate(top.date)}</span></span>
+        <span class="eyebrow"><Cuts />{d.latest}<span style="margin-left: auto">{fmtDate(top.date)}</span></span>
         <span class="m" style="display: flex; align-items: center; gap: 8px"><span class={`ico ${top.folder.kind}`} aria-hidden="true"></span>{top.folder.title} {!top.numbered && top.no}</span>
         <span class="tt latest-title" lang={top.textLang}>{top.title}</span>
         {top.description && <span style="font-size: 15px; color: var(--sec)" lang={langOf(top.description, lang)}>{top.description}</span>}
@@ -36,8 +35,8 @@ const no = () => String(++n).padStart(2, '0');
 
   {recent.length > 0 && (
     <section class="mod" style="padding: var(--pad-y) var(--pad-x)">
-      <SectionHead as="h1" no={no()} title={d.recentPosts}>
-        <a slot="meta" class="see-all" href={path('/blog/', lang)}>{d.seeAllPosts(posts.length)}<Icon name="arrow-right" size={14} /></a>
+      <SectionHead as="h1" title={d.recentPosts}>
+        <a slot="meta" class="see-all" href={path('/blog/', lang)}>{d.seeAllPosts(posts.length)}</a>
       </SectionHead>
       <ul class="list">
         {recent.map((p) => <PostRow post={p} />)}
@@ -47,8 +46,8 @@ const no = () => String(++n).padStart(2, '0');
 
   {projects.length > 0 && (
     <section class="mod" style="padding: var(--pad-y) var(--pad-x)">
-      <SectionHead no={no()} title={d.projects}>
-        <a slot="meta" class="see-all" href={path('/projects/', lang)}>{d.seeAllProjects(allProjects.length)}<Icon name="arrow-right" size={14} /></a>
+      <SectionHead title={d.projects}>
+        <a slot="meta" class="see-all" href={path('/projects/', lang)}>{d.seeAllProjects(allProjects.length)}</a>
       </SectionHead>
       <div class="cards home-cards">
         {projects.map(({ f, posts }) => <ProjectCard folder={f} posts={posts} />)}

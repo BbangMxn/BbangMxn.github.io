@@ -16,7 +16,7 @@ export type FolderData = {
 export type Folder = { id: number; slug: string; title: string; kind: 'project' | 'note'; data: FolderData; textLang: Lang; url: string; secret: boolean };
 export type Post = {
   id: number; title: string; date: Date; tags: string[]; description?: string;
-  folder: Folder; slug: string; name: string | null; url: string; no: string; short: string; numbered: boolean; minutes: number; textLang: Lang;
+  folder: Folder; slug: string; name: string | null; url: string; no: string; short: string; numbered: boolean; depth: number; chapter: boolean; minutes: number; textLang: Lang;
   secret: boolean;   // 로그인한 주인에게만 보임 (글이 비공개거나 폴더가 비공개)
 };
 
@@ -67,14 +67,14 @@ export async function loadVault(lang: Lang, owner = false) {
     const folder = folderById.get(r.folder_id)!;
     return {
       id: r.id, title: r.title, date: new Date(r.date + 'T00:00:00Z'), tags: arr(r.tags), description: r.description ?? undefined,
-      folder, slug: r.slug, name: r.name, url: path(`/${folder.slug}/${r.slug}/`, lang), no: '', short: r.title, numbered: false,
+      folder, slug: r.slug, name: r.name, url: path(`/${folder.slug}/${r.slug}/`, lang), no: '', short: r.title, numbered: false, depth: 0, chapter: false,
       minutes: Math.max(1, Math.round((r.chars ?? 0) / 500)), textLang: r.text_lang,
       secret: !!r.draft || folder.secret
     };
   });
   // 폴더마다 읽는 순서와 번호 (제목에 번호가 있으면 그 번호, 없으면 작성일 순 #01 …)
   const inOrder = new Map(folders.map((f) => [f, inReadingOrder(posts.filter((p) => p.folder === f), (p) => ({ title: p.title, date: p.date.getTime(), id: p.id }))
-    .map((r) => Object.assign(r.item, { no: r.no, short: r.title, numbered: r.numbered }))]));
+    .map((r) => Object.assign(r.item, { no: r.no, short: r.title, numbered: r.numbered, depth: r.depth, chapter: r.chapter }))]));
   // 작성일 순 번호는 공개된 글만 셈 — 주인이 보는 번호와 방문자가 보는 번호가 같게
   for (const [f, list] of inOrder) {
     if (f.secret || list[0]?.numbered) continue;
